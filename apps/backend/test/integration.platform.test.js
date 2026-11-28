@@ -136,6 +136,10 @@ describe('companies', () => {
       ]),
     );
     expect(actions.every((a) => [op.userId, support.userId].includes(a.actorUserId))).toBe(true);
+    // Each change is recorded once, with the operator's reason.
+    const suspended = actions.filter((a) => a.action === 'platform.tenant_suspended');
+    expect(suspended).toHaveLength(1);
+    expect(suspended[0].changes).toMatchObject({ from: 'TRIAL', to: 'SUSPENDED', reason: 'Fraud check' });
   });
 });
 

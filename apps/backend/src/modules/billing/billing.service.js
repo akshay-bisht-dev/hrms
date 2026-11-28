@@ -46,8 +46,13 @@ export function createBillingService({ gateway, redis, appUrl, graceDays, now = 
     if (redis) await redis.del(TENANT_STATUS_KEY(tenantId));
   };
 
-  /** Changes a company's status with a reason, and records it. @param {any} client @param {string} tenantId @param {string} status @param {string | null} reason @param {string} action */
-  async function setTenantStatus(client, tenantId, status, reason, action) {
+  /**
+   * Changes a company's status with a reason, and records it once (by the system, or by the platform operator
+   * given in `who`, with their note).
+   * @param {any} client @param {string} tenantId @param {string} status @param {string | null} reason @param {string} action
+   * @param {{ actorType?: 'PLATFORM_ADMIN', actorUserId?: string, note?: string }} [who]
+   */
+  async function setTenantStatus(client, tenantId, status, reason, action, who = {}) {
     const t = now();
     const current = await client.tenant.findUnique({
       where: { id: tenantId },
@@ -65,11 +70,12 @@ export function createBillingService({ gateway, redis, appUrl, graceDays, now = 
     });
     await audit(client, {
       tenantId,
-      actorType: 'SYSTEM',
+      actorType: who.actorType ?? 'SYSTEM',
+      ...(who.actorUserId ? { actorUserId: who.actorUserId } : {}),
       action,
       entityType: 'Tenant',
       entityId: tenantId,
-      changes: { from: current.status, to: status, reason },
+      changes: { from: current.status, to: status, reason: who.note ?? reason },
     });
     await forgetStatus(tenantId);
     return true;

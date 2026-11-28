@@ -664,6 +664,88 @@ await check(
   () => db.monitoringActivation.create({ data: { ...act, id: id() } }),
   /Unique constraint/i,
 );
+// ── Billing (Sprint 11) ──
+const plan = await db.plan.create({
+  data: {
+    id: id(),
+    code: `smoke-${id().slice(0, 8)}`,
+    name: 'Smoke',
+    features: { modules: [], monitoringAddon: false },
+  },
+});
+const price = await db.planPrice.create({
+  data: { id: id(), planId: plan.id, currency: 'INR', interval: 'MONTH', unitAmount: '6.0000' },
+});
+const sub = {
+  id: id(),
+  tenantId: A.t.id,
+  planId: plan.id,
+  status: 'ACTIVE',
+  provider: 'STRIPE',
+  providerSubscriptionId: `sub_smoke_${id()}`,
+  currency: 'INR',
+  seats: 3,
+  addons: {},
+  currentPeriodStart: new Date('2026-12-01'),
+  currentPeriodEnd: new Date('2027-01-01'),
+};
+await check(
+  'a subscription has at least one seat',
+  () => db.subscription.create({ data: { ...sub, id: id(), seats: 0 } }),
+  /check|constraint/i,
+);
+await check(
+  'a subscription period cannot end before it starts',
+  () => db.subscription.create({ data: { ...sub, id: id(), currentPeriodEnd: new Date('2026-11-01') } }),
+  /check|constraint/i,
+);
+await db.subscription.create({ data: sub });
+await check(
+  'one row per provider subscription',
+  () => db.subscription.create({ data: { ...sub, id: id() } }),
+  /Unique constraint/i,
+);
+await check(
+  'invoice amounts cannot be negative',
+  () =>
+    db.invoice.create({
+      data: {
+        id: id(),
+        tenantId: A.t.id,
+        subscriptionId: sub.id,
+        number: `INV-${id()}`,
+        status: 'OPEN',
+        currency: 'INR',
+        subtotal: '-1',
+        tax: '0',
+        total: '-1',
+        issuedAt: new Date(),
+      },
+    }),
+  /check|constraint/i,
+);
+await check(
+  'a plan price cannot be negative',
+  async () => db.planPrice.update({ where: { id: price.id }, data: { unitAmount: '-1' } }),
+  /check|constraint/i,
+);
+await check(
+  'a past-due company must say since when',
+  () => db.tenant.update({ where: { id: A.t.id }, data: { status: 'PAST_DUE', pastDueSince: null } }),
+  /check|constraint/i,
+);
+const evId = `evt_smoke_${id()}`;
+await db.paymentWebhookEvent.create({
+  data: { id: id(), provider: 'STRIPE', eventId: evId, type: 'x', payload: {} },
+});
+await check(
+  'a provider event is stored once (idempotency)',
+  () =>
+    db.paymentWebhookEvent.create({
+      data: { id: id(), provider: 'STRIPE', eventId: evId, type: 'x', payload: {} },
+    }),
+  /Unique constraint/i,
+);
 console.table(results);
 await db.$disconnect();
 process.exit(results.some((r) => r[1] !== 'pass') ? 1 : 0);

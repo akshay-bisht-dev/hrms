@@ -90,6 +90,13 @@ export function createPlatformService({ billing, now = () => new Date() }) {
       changes,
     });
 
+  /** The signed-in operator, for status changes made through billing. @param {string} note */
+  const operator = (note) => ({
+    actorType: /** @type {const} */ ('PLATFORM_ADMIN'),
+    actorUserId: ctx().userId,
+    note,
+  });
+
   async function tenantOr404(/** @type {string} */ id) {
     const t = await platformDb().tenant.findUnique({ where: { id }, include: { plan: true } });
     if (!t) throw new NotFoundError();
@@ -179,8 +186,14 @@ export function createPlatformService({ billing, now = () => new Date() }) {
       const t = await tenantOr404(id);
       if (t.status === 'SUSPENDED')
         throw new ConflictError('already_suspended', 'This company is already suspended');
-      await billing.setTenantStatus(platformDb(), id, 'SUSPENDED', reason, 'platform.tenant_suspended');
-      await log('platform.tenant_suspended', id, { reason, from: t.status });
+      await billing.setTenantStatus(
+        platformDb(),
+        id,
+        'SUSPENDED',
+        reason,
+        'platform.tenant_suspended',
+        operator(reason),
+      );
       return tenantRow(await tenantOr404(id));
     },
 
@@ -203,8 +216,8 @@ export function createPlatformService({ billing, now = () => new Date() }) {
         paid ? 'ACTIVE' : 'TRIAL',
         null,
         'platform.tenant_reactivated',
+        operator(b.reason),
       );
-      await log('platform.tenant_reactivated', id, { reason: b.reason, to: paid ? 'ACTIVE' : 'TRIAL' });
       return tenantRow(await tenantOr404(id));
     },
 

@@ -397,14 +397,15 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
           data: { passwordHash: await hashPassword(password) },
         });
 
-      const membership = await db().tenantMembership.findFirst({
-        where: {
-          userId: user.id,
-          status: 'ACTIVE',
-          tenant: { status: { in: ['TRIAL', 'ACTIVE', 'PAST_DUE'] } },
-        },
+      // Suspended and cancelled companies can still sign in (read-only, export and billing); a company that is
+      // working normally is preferred when the person belongs to several.
+      const memberships = await db().tenantMembership.findMany({
+        where: { userId: user.id, status: 'ACTIVE' },
+        include: { tenant: { select: { status: true } } },
         orderBy: { joinedAt: 'asc' },
       });
+      const membership =
+        memberships.find((m) => ['TRIAL', 'ACTIVE', 'PAST_DUE'].includes(m.tenant.status)) ?? memberships[0];
       if (!membership)
         throw new ForbiddenError('no_active_membership', 'Your account is not linked to an active company');
 
@@ -863,7 +864,7 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
     /** Active companies of the user, for the company switcher. @param {string} userId @param {string} currentTenantId */
     async listMemberships(userId, currentTenantId) {
       const rows = await db().tenantMembership.findMany({
-        where: { userId, status: 'ACTIVE', tenant: { status: { in: ['TRIAL', 'ACTIVE', 'PAST_DUE'] } } },
+        where: { userId, status: 'ACTIVE' },
         include: { tenant: true },
         orderBy: { joinedAt: 'asc' },
       });
@@ -871,6 +872,7 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
         tenantId: m.tenantId,
         name: m.tenant.name,
         slug: m.tenant.slug,
+        status: m.tenant.status,
         current: m.tenantId === currentTenantId,
       }));
     },
@@ -885,8 +887,7 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
         where: { tenantId_userId: { tenantId: targetTenantId, userId } },
         include: { tenant: true },
       });
-      if (!m || m.status !== 'ACTIVE' || !['TRIAL', 'ACTIVE', 'PAST_DUE'].includes(m.tenant.status))
-        throw new AppError(404, 'not_found', 'Not found');
+      if (!m || m.status !== 'ACTIVE') throw new AppError(404, 'not_found', 'Not found');
       const session = await startSession({ userId, tenantId: targetTenantId, mfa, meta });
       await revokeFamily(sessionId, 'switched_tenant');
       await audit(db(), {

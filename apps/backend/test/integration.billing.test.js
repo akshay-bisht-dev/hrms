@@ -284,6 +284,10 @@ describe('suspension', () => {
       status: 'SUSPENDED',
       statusReason: expect.stringMatching(/payment is overdue/i),
     });
+    // A fresh sign-in still works, so people can export their data and pay.
+    const fresh = h.client();
+    expect((await fresh.login(member.email)).status).toBe(200);
+    expect((await fresh.call('get', '/auth/me').expect(200)).body.tenant.status).toBe('SUSPENDED');
     // Paying brings it back at once (the status cache is cleared).
     await send(
       evt('invoice.paid', invoice(`in_2_${RUN}`, { status_transitions: { paid_at: 1_795_000_400 } })),
