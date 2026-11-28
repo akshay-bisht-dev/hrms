@@ -82,6 +82,7 @@ test('HR exports a report and downloads it; an employee asks for a copy of their
   await page.getByLabel('Authentication code').fill(totp(secret, 1));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Reports and exports' }).click();
+  await expect(page.getByRole('heading', { name: 'Reports and exports' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Company figures' })).toBeVisible();
   await page.getByLabel('Export', { exact: true }).selectOption('employees');
   await page.getByRole('button', { name: 'Export', exact: true }).click();

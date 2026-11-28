@@ -60,7 +60,7 @@ function Analytics() {
         <figcaption className="mb-2 text-sm text-text-muted">{t('reportsPage.headcountChart')}</figcaption>
         <div className="flex h-32 items-end gap-1" role="img" aria-label={t('reportsPage.headcountChart')}>
           {a.series.map((m) => (
-            <div key={m.month} className="flex flex-1 flex-col items-center gap-1">
+            <div key={m.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
               <div
                 className="w-full rounded-t bg-primary"
                 style={{ height: `${(m.headcount / max) * 100}%`, minHeight: 2 }}

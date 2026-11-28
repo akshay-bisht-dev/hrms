@@ -138,12 +138,22 @@ export function AppShell() {
           <Activity aria-hidden="true" className="size-4" />
           {t('nav.systemStatus')}
         </NavLink>
+        {(can('reports.view') || can('reports.export')) && (
+          <NavLink to="/reports" className={link}>
+            <FileBarChart aria-hidden="true" className="size-4" />
+            {t('nav.reports')}
+          </NavLink>
+        )}
         <span className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-text-muted">
           {t('nav.people')}
         </span>
         <NavLink to="/me" className={link}>
           <UserRound aria-hidden="true" className="size-4" />
           {t('nav.myProfile')}
+        </NavLink>
+        <NavLink to="/me/privacy" className={link}>
+          <Lock aria-hidden="true" className="size-4" />
+          {t('nav.myPrivacy')}
         </NavLink>
         <NavLink to="/employees" className={link}>
           <Contact aria-hidden="true" className="size-4" />
@@ -245,16 +255,6 @@ export function AppShell() {
             {t('nav.payrollRuns')}
           </NavLink>
         )}
-        {(can('reports.view') || can('reports.export')) && (
-          <NavLink to="/reports" className={link}>
-            <FileBarChart aria-hidden="true" className="size-4" />
-            {t('nav.reports')}
-          </NavLink>
-        )}
-        <NavLink to="/me/privacy" className={link}>
-          <Lock aria-hidden="true" className="size-4" />
-          {t('nav.myPrivacy')}
-        </NavLink>
         <span className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-text-muted">
           {t('nav.settings')}
         </span>

@@ -1923,7 +1923,7 @@
     "reset": "Back to the default wording"
   },
   "reportsPage": {
-    "title": "Reports",
+    "title": "Reports and exports",
     "subtitle": "Company figures and exports. Exports cover only the people you can see.",
     "noAccess": "You do not have access to reports.",
     "analytics": "Company figures",
