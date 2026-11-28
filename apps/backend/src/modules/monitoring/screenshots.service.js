@@ -126,6 +126,18 @@ export function createScreenshotsService({
   }
 
   const service = {
+    /**
+     * Privacy erasure: deletes every stored image of a person (metadata tombstones stay, as for retention).
+     * @param {string} employeeId @param {string} reason
+     */
+    async eraseAllFor(employeeId, reason) {
+      const rows = await db().screenshotRecord.findMany({
+        where: { employeeId, status: { not: 'DELETED' } },
+      });
+      for (const r of rows) await erase(db(), r, reason);
+      return rows.length;
+    },
+
     // ── Agent side (device token) ──
 
     /** @param {any} b SlotBody */

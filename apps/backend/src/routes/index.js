@@ -29,6 +29,7 @@ import {
   notificationTemplatesRouter,
 } from '../modules/notifications/notifications.routes.js';
 import { reportsRouter } from '../modules/reports/reports.routes.js';
+import { privacyRouter } from '../modules/privacy/privacy.routes.js';
 
 /**
  * Mounts all /api/v1 module routers. Every route must declare its access ('public', 'authenticated' or a
@@ -56,6 +57,7 @@ import { reportsRouter } from '../modules/reports/reports.routes.js';
  * @param {Parameters<typeof platformRouter>[0]} [services.platformRoutes]
  * @param {Parameters<typeof notificationsRouter>[0]} [services.notificationsRoutes]
  * @param {Parameters<typeof reportsRouter>[0]} [services.reportsRoutes]
+ * @param {Parameters<typeof privacyRouter>[0]} [services.privacyRoutes]
  * @returns {import('express').Router}
  */
 export function apiRouter(services) {
@@ -167,6 +169,11 @@ export function apiRouter(services) {
     const r = reportsRouter(services.reportsRoutes);
     /** @type {any} */ (r).__mountpath = '/reports';
     router.use('/reports', r);
+  }
+  if (services?.privacyRoutes) {
+    const r = privacyRouter(services.privacyRoutes);
+    /** @type {any} */ (r).__mountpath = '/privacy';
+    router.use('/privacy', r);
   }
   if (services?.platformRoutes) {
     const r = platformRouter(services.platformRoutes);

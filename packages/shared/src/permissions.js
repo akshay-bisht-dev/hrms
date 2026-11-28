@@ -25,6 +25,11 @@ export const PERMISSIONS = Object.freeze([
   p('subscription.manage', 'Manage plan, billing and invoices', true),
   p('reports.view', 'View standard reports'),
   p('reports.export', 'Export reports and data', true),
+  p(
+    'privacy.requests.manage',
+    'Handle privacy requests (access, correction, erasure) for people in scope',
+    true,
+  ),
   // Employees
   p('employee.profile.view', 'View employee profiles within scope'),
   p('employee.profile.create', 'Create employees'),

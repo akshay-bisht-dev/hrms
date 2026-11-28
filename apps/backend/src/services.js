@@ -24,6 +24,7 @@ import { createStripeGateway } from './modules/billing/gateway.js';
 import { createNotificationsService } from './modules/notifications/notifications.service.js';
 import { setNotifier } from './lib/notify.js';
 import { createReportsService } from './modules/reports/reports.service.js';
+import { createPrivacyService } from './modules/privacy/privacy.service.js';
 import { createPlatformService, platformAccess } from './modules/platform/platform.service.js';
 import { createDevicesService, deviceAccess } from './modules/monitoring/devices.service.js';
 import { createScreenshotsService } from './modules/monitoring/screenshots.service.js';
@@ -94,6 +95,13 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     queues: { screenshots: queues.screenshots },
     mfaEnforce,
   });
+  const privacy = createPrivacyService({
+    files: files_,
+    bucket: buckets.reports,
+    documentsBucket: buckets.documents,
+    screenshots,
+    redis,
+  });
   const device = deviceAccess({ jwt });
   const agentVersions = {
     latest: env.AGENT_LATEST_VERSION,
@@ -120,6 +128,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     billing,
     notifications,
     reports,
+    privacy,
     platform,
     devices,
     screenshots,
@@ -160,6 +169,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
       billingRoutes: { access: accessControl, billing },
       notificationsRoutes: { access: accessControl, notifications },
       reportsRoutes: { access: accessControl, reports },
+      privacyRoutes: { access: accessControl, privacy },
       platformRoutes: {
         access: accessControl,
         platform,

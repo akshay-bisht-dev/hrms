@@ -7,9 +7,9 @@
  * The HR dashboard is company-wide aggregates only (reports.view): no names, no per-person activity.
  */
 import { currentContext } from '../../lib/context.js';
-import { db } from '../../lib/db.js';
+import { db, platformDb } from '../../lib/db.js';
 import { ValidationError } from '../../lib/errors.js';
-import { addDays, dateToYmd, daysBetween, eachDay, ymdToDate } from '../../lib/time.js';
+import { addDays, dateToYmd, daysBetween, eachDay, localYmd, ymdToDate } from '../../lib/time.js';
 import { REMOTE_LOCATION_TYPES } from '../attendance/engine.js';
 import { OPEN_STATUSES } from '../tasks/task-engine.js';
 
@@ -24,7 +24,13 @@ export function createDashboardsService({ work, tasks, timesheets, now = () => n
     async board(q) {
       const team = await work.teamStatus(q);
       const ids = team.data.map((/** @type {any} */ r) => r.employee.id);
-      const today = /** @type {string} */ (dateToYmd(now()));
+      // Due dates are calendar days where the person works: "overdue" uses each person's own today.
+      const zones = new Map(
+        (
+          await db().employee.findMany({ where: { id: { in: ids } }, select: { id: true, timezone: true } })
+        ).map((e) => [e.id, e.timezone]),
+      );
+      const todayOf = (/** @type {string} */ id) => localYmd(now(), zones.get(id) ?? 'UTC');
       const [open, timers] = await Promise.all([
         db().taskAssignment.findMany({
           where: {
@@ -47,7 +53,8 @@ export function createDashboardsService({ work, tasks, timesheets, now = () => n
           tasks: {
             open: mine.length,
             overdue: mine.filter(
-              (a) => a.task.dueDate && /** @type {string} */ (dateToYmd(a.task.dueDate)) < today,
+              (a) =>
+                a.task.dueDate && /** @type {string} */ (dateToYmd(a.task.dueDate)) < todayOf(r.employee.id),
             ).length,
             underReview: mine.filter((a) => a.task.status === 'UNDER_REVIEW').length,
           },
@@ -88,7 +95,11 @@ export function createDashboardsService({ work, tasks, timesheets, now = () => n
      * @param {{ from?: string, to?: string }} q
      */
     async remoteWork(q) {
-      const to = q.to ?? /** @type {string} */ (dateToYmd(now()));
+      // Work days are local dates: the default period ends on today in the company's time zone.
+      const tz =
+        (await platformDb().tenant.findUnique({ where: { id: ctx().tenantId }, select: { timezone: true } }))
+          ?.timezone ?? 'UTC';
+      const to = q.to ?? localYmd(now(), tz);
       const from = q.from ?? /** @type {string} */ (addDays(to, -6));
       if (daysBetween(from, to) > 92)
         throw new ValidationError([{ path: 'query.to', message: 'Choose at most 93 days' }]);
