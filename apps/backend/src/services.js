@@ -89,6 +89,11 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     mfaEnforce,
   });
   const device = deviceAccess({ jwt });
+  const agentVersions = {
+    latest: env.AGENT_LATEST_VERSION,
+    minimum: env.AGENT_MIN_VERSION,
+    downloadUrl: env.AGENT_DOWNLOAD_URL ?? null,
+  };
   const platform = createPlatformService({ billing });
   const platformGuard = platformAccess({ jwt });
   return {
@@ -140,8 +145,9 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
         devices,
         redis,
         registerLimitPerMin: env.AUTH_IP_LIMIT_PER_MIN,
+        agentVersions,
       },
-      agentRoutes: { device, governance, work, screenshots },
+      agentRoutes: { device, governance, work, screenshots, agentVersions },
       screenshotsRoutes: { access: accessControl, screenshots },
       billingRoutes: { access: accessControl, billing },
       platformRoutes: {
