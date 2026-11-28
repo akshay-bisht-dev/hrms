@@ -146,7 +146,13 @@ describe('companies', () => {
 describe('plans', () => {
   test('owner creates a plan and sets a price; support can only read; amounts stay decimal strings', async () => {
     const code = `p-${Date.now()}`;
-    const body = { code, name: 'Test plan', features: { modules: ['core'], monitoringAddon: false } };
+    // Private, so test plans never show up on companies' billing pages.
+    const body = {
+      code,
+      name: 'Test plan',
+      isPublic: false,
+      features: { modules: ['core'], monitoringAddon: false },
+    };
     await api(supportToken).post('/plans').send(body).expect(403);
     const { id } = (await api(token).post('/plans').send(body).expect(201)).body;
     await api(token).post('/plans').send(body).expect(409);
@@ -167,7 +173,7 @@ describe('plans', () => {
     const p = plans.find((x) => x.id === id);
     expect(p).toMatchObject({
       name: 'Renamed',
-      isPublic: true,
+      isPublic: false,
       prices: [expect.objectContaining({ unitAmount: '149.5000' })],
     });
     // The patch did not reset untouched fields to defaults.

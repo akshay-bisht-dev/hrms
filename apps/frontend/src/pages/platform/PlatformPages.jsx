@@ -189,12 +189,12 @@ function Companies() {
             <table className="w-full text-start text-sm">
               <thead className="text-text-muted">
                 <tr>
-                  <th className="px-4 py-2 font-medium">{t('platform.company')}</th>
-                  <th className="px-4 py-2 font-medium">{t('platform.status')}</th>
-                  <th className="px-4 py-2 font-medium">{t('billing.plan')}</th>
-                  <th className="px-4 py-2 font-medium">{t('platform.country')}</th>
+                  <th className="text-start px-4 py-2 font-medium">{t('platform.company')}</th>
+                  <th className="text-start px-4 py-2 font-medium">{t('platform.status')}</th>
+                  <th className="text-start px-4 py-2 font-medium">{t('billing.plan')}</th>
+                  <th className="text-start px-4 py-2 font-medium">{t('platform.country')}</th>
                   <th className="px-4 py-2 text-end font-medium">{t('billing.activeEmployees')}</th>
-                  <th className="px-4 py-2 font-medium">{t('platform.created')}</th>
+                  <th className="text-start px-4 py-2 font-medium">{t('platform.created')}</th>
                 </tr>
               </thead>
               <tbody>

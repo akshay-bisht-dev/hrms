@@ -98,10 +98,10 @@ export function BillingPage() {
             <table className="w-full text-start text-sm">
               <thead className="text-text-muted">
                 <tr>
-                  <th className="py-2 pe-4 font-medium">{t('billing.invoiceNumber')}</th>
-                  <th className="py-2 pe-4 font-medium">{t('billing.invoiceDate')}</th>
+                  <th className="text-start py-2 pe-4 font-medium">{t('billing.invoiceNumber')}</th>
+                  <th className="text-start py-2 pe-4 font-medium">{t('billing.invoiceDate')}</th>
                   <th className="py-2 pe-4 text-end font-medium">{t('billing.invoiceTotal')}</th>
-                  <th className="py-2 font-medium">{t('billing.invoiceStatus')}</th>
+                  <th className="text-start py-2 font-medium">{t('billing.invoiceStatus')}</th>
                 </tr>
               </thead>
               <tbody>
