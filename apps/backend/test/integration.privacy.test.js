@@ -207,6 +207,15 @@ test('erasure: refused while employed; after exit, profile, contacts, bank detai
     .call('post', `/employees/${e.id}/status`)
     .send({ status: 'EXITED', effectiveDate: '2026-11-25', reason: 'Resigned' })
     .expect(200);
+  // An earlier copy of Meera's data exists (from an access request); erasure removes it too.
+  const access = (
+    await owner
+      .call('post', '/privacy/requests')
+      .send({ type: 'ACCESS', employeeId: e.id, requesterEmail: 'meera@example.com' })
+      .expect(201)
+  ).body;
+  await owner.call('post', `/privacy/requests/${access.id}/start`).expect(200);
+  await owner.call('post', `/privacy/requests/${access.id}/export`).expect(200);
   const out = (await owner.call('post', `/privacy/requests/${r.id}/erase`).expect(200)).body;
   expect(out).toMatchObject({ erased: true, documents: 1 });
   const after = await inTenant(async () => ({
@@ -229,6 +238,10 @@ test('erasure: refused while employed; after exit, profile, contacts, bank detai
     fileName: 'erased',
   });
   expect(after.audit).toBeTruthy();
+  expect(after.audit.changes).toMatchObject({ copies: 1 });
+  expect(
+    (await owner.call('post', `/privacy/requests/${access.id}/export/download`).expect(409)).body.code,
+  ).toBe('not_ready');
   await owner
     .call('post', `/privacy/requests/${r.id}/close`)
     .send({

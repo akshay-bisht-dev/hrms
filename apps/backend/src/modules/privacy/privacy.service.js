@@ -434,6 +434,26 @@ export function createPrivacyService({
           /* already gone */
         });
       const shots = (await screenshots?.eraseAllFor(employeeId, 'PRIVACY_ERASURE')) ?? 0;
+      // Copies made for earlier access requests go too.
+      const earlier = await db().dataSubjectRequest.findMany({
+        where: { employeeId, exportId: { not: null } },
+        select: { exportId: true },
+      });
+      const copies = await db().reportExport.findMany({
+        where: {
+          id: { in: earlier.map((e) => /** @type {string} */ (e.exportId)) },
+          storageKey: { not: null },
+        },
+      });
+      for (const c of copies) {
+        await files?.remove(bucket, /** @type {string} */ (c.storageKey)).catch(() => {
+          /* already gone */
+        });
+        await db().reportExport.update({
+          where: { id: c.id },
+          data: { status: 'EXPIRED', storageKey: null },
+        });
+      }
       const members = await db().tenantMembership.findMany({ where: { employeeId } });
       await db().$transaction(async (/** @type {any} */ tx) => {
         await tx.emergencyContact.deleteMany({ where: { employeeId } });
@@ -472,7 +492,13 @@ export function createPrivacyService({
           action: 'privacy.erased',
           entityType: 'Employee',
           entityId: employeeId,
-          changes: { requestId: id, documents: removable.length, screenshots: shots, held: plan.keeps },
+          changes: {
+            requestId: id,
+            documents: removable.length,
+            screenshots: shots,
+            copies: copies.length,
+            held: plan.keeps,
+          },
         });
       });
       // Sign-ins linked to the person lose access at once.
