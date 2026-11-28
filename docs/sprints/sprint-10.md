@@ -1,6 +1,6 @@
 # Sprint 10 — Desktop agent and screen monitoring
 
-Status: **Awaiting approval** · Date: 2026-11-28 · Branch: `sprint-10/desktop-agent`
+Status: **Approved** · Date: 2026-11-28 · Branch: `sprint-10/desktop-agent`
 
 ## 1. Objectives
 A desktop app (Electron 45, JavaScript) that runs work sessions from the computer and, **only where a company switched it on and told its employees**, takes disclosed screenshots. Everything about monitoring is governed, visible to the person, logged, and fails closed.
@@ -228,4 +228,5 @@ README (the desktop app, the E2E display requirement, troubleshooting), Swagger,
 5. As HR: Work → Screenshot review. As the employee: My screenshots → who looked at it → Dispute.
 
 ## 12. Approval
-Waiting for the owner's approval.
+
+Approved by the owner on 2026-11-28; merged to `main` through a pull request after CI passed. The jurisdiction registry stays marked provisional until a lawyer reviews it.
