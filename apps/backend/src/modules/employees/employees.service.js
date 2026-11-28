@@ -224,6 +224,10 @@ export function createEmployeesService(deps) {
         try {
           await db().$transaction(async (/** @type {any} */ tx) => {
             await assertManagerUsable(tx, input.managerId);
+            // Auto-numbering: lock this company's row so two people adding employees at once get different
+            // codes (the unique index stays the final guard).
+            if (!input.employeeCode)
+              await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${ctx().tenantId} FOR UPDATE`;
             const employeeCode = input.employeeCode ?? (await nextEmployeeCode(tx));
             await tx.employee.create({
               data: {

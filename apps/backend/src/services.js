@@ -81,7 +81,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     buckets,
     queues,
   });
-  const work = createWorkService({ attendance, mfaEnforce: env.MFA_ENFORCE_FOR_SENSITIVE ?? true });
+  const work = createWorkService({ attendance, mfaEnforce: env.MFA_ENFORCE_FOR_SENSITIVE ?? true, redis });
   const tasks = createTasksService();
   const timesheets = createTimesheetsService({ work, mfaEnforce: env.MFA_ENFORCE_FOR_SENSITIVE ?? true });
   const dashboards = createDashboardsService({ work, tasks, timesheets });
