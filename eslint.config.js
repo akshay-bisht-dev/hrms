@@ -50,7 +50,9 @@ export default [
   {
     // k6 load scripts run in k6's own runtime, which provides these globals.
     files: ['tests/load/**/*.k6.js'],
-    languageOptions: { globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', open: 'readonly' } },
+    languageOptions: {
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', open: 'readonly' },
+    },
   },
   {
     // Desktop app status window: browser globals only (sandboxed, no Node.js); no HTML injection.
