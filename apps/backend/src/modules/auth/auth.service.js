@@ -508,6 +508,89 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
       return this.completeLogin(user, String(claims.tid), true, meta);
     },
 
+    /**
+     * Platform (Super Admin) sign-in: password and a TOTP code together, always. Same lockout as normal sign-in;
+     * the code can be used once. The token (aud=platform, 15 minutes, no refresh) gives no company data access.
+     * @param {{ email: string, password: string, code: string }} input @param {Meta} meta
+     */
+    async platformLogin({ email, password, code }, meta) {
+      const k = emailKey(email);
+      const lockTtl = await redis.ttl(`auth:lock:${k}`);
+      if (lockTtl > 0) throw new TooManyRequestsError(lockTtl);
+      const user = await db().user.findUnique({ where: { email }, include: { platformAdmin: true } });
+      const ok =
+        user?.passwordHash && user.status === 'ACTIVE' && user.emailVerifiedAt
+          ? await verifyPassword(user.passwordHash, password)
+          : await verifyAgainstDummy();
+      const fail = async () => {
+        const fails = await redis.incr(`auth:fail:${k}`);
+        if (fails === 1) await redis.expire(`auth:fail:${k}`, LOGIN_FAIL_WINDOW_SEC);
+        if (fails >= LOGIN_FAILS_BEFORE_LOCK) {
+          await redis.set(`auth:lock:${k}`, '1', 'EX', LOCK_SEC);
+          await redis.del(`auth:fail:${k}`);
+        }
+        if (user)
+          await audit(db(), {
+            tenantId: null,
+            actorUserId: user.id,
+            action: 'platform.login_failed',
+            entityType: 'User',
+            entityId: user.id,
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+          });
+        return GENERIC_LOGIN_ERROR();
+      };
+      if (!ok || !user?.platformAdmin) throw await fail();
+      const factor = await db().mfaFactor.findFirst({
+        where: { userId: user.id, type: 'TOTP', confirmedAt: { not: null } },
+      });
+      if (!factor)
+        throw new ForbiddenError(
+          'mfa_required',
+          'Platform administrators must set up two-step verification first',
+        );
+      const result = verifyTotp({
+        secret: cipher.decrypt(factor.secretEnc, user.id),
+        code,
+        lastUsedStep: factor.lastUsedStep,
+      });
+      const used = result.ok
+        ? (
+            await db().mfaFactor.updateMany({
+              where: {
+                id: factor.id,
+                OR: [{ lastUsedStep: null }, { lastUsedStep: { lt: BigInt(result.step) } }],
+              },
+              data: { lastUsedStep: BigInt(result.step) },
+            })
+          ).count === 1
+        : false;
+      if (!used) throw await fail();
+      await redis.del(`auth:fail:${k}`);
+      const ttlSec = 900;
+      const accessToken = await jwt.sign(
+        { pa: user.platformAdmin.id, role: user.platformAdmin.role },
+        { subject: user.id, audience: 'platform', ttlSec },
+      );
+      await audit(db(), {
+        tenantId: null,
+        actorType: 'PLATFORM_ADMIN',
+        actorUserId: user.id,
+        action: 'platform.login',
+        entityType: 'PlatformAdmin',
+        entityId: user.platformAdmin.id,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+      return {
+        accessToken,
+        expiresInSec: ttlSec,
+        role: user.platformAdmin.role,
+        displayName: user.displayName,
+      };
+    },
+
     // ── Refresh & logout ────────────────────────────────────────────────────────
 
     /**

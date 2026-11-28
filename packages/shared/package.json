@@ -21,6 +21,7 @@
     "./schemas/patch": "./src/schemas/patch.js",
     "./schemas/monitoring": "./src/schemas/monitoring.js",
     "./schemas/billing": "./src/schemas/billing.js",
+    "./schemas/platform": "./src/schemas/platform.js",
     "./quantity": "./src/quantity.js"
   },
   "scripts": {

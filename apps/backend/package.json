@@ -21,7 +21,8 @@
     "db:seed": "node --env-file-if-exists=../../.env prisma/seed.mjs",
     "db:check": "node --env-file-if-exists=../../.env prisma/checks/db-smoke.mjs",
     "keys:dev": "node scripts/keys-dev.mjs",
-    "storage:init": "node --env-file-if-exists=../../.env scripts/storage-init.mjs"
+    "storage:init": "node --env-file-if-exists=../../.env scripts/storage-init.mjs",
+    "platform:admin": "node --env-file-if-exists=../../.env scripts/platform-admin.mjs"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",

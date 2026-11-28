@@ -513,7 +513,10 @@ test('every id route answers 404 to another tenant (generated from the route reg
   // Device routes are covered by their own test below (they take a device token, not a web session).
   const routes = listRoutes(apiRouter(h.services.routes)).filter(
     (r) =>
-      r.path.includes(':') && !['public', 'device'].includes(r.access) && !SELF.some((re) => re.test(r.path)),
+      r.path.includes(':') &&
+      !['public', 'device'].includes(r.access) &&
+      !String(r.access).startsWith('platform:') &&
+      !SELF.some((re) => re.test(r.path)),
   );
   expect(routes.length).toBeGreaterThan(30);
   const unmapped = routes.filter((r) => !fixtureFor(r.method, r.path)).map((r) => `${r.method} ${r.path}`);

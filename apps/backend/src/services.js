@@ -21,6 +21,7 @@ import { createDashboardsService } from './modules/dashboards/dashboards.service
 import { createGovernanceService } from './modules/monitoring/governance.service.js';
 import { createBillingService } from './modules/billing/billing.service.js';
 import { createStripeGateway } from './modules/billing/gateway.js';
+import { createPlatformService, platformAccess } from './modules/platform/platform.service.js';
 import { createDevicesService, deviceAccess } from './modules/monitoring/devices.service.js';
 import { createScreenshotsService } from './modules/monitoring/screenshots.service.js';
 
@@ -88,6 +89,8 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     mfaEnforce,
   });
   const device = deviceAccess({ jwt });
+  const platform = createPlatformService({ billing });
+  const platformGuard = platformAccess({ jwt });
   return {
     jwt,
     auth,
@@ -104,6 +107,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     dashboards,
     governance,
     billing,
+    platform,
     devices,
     screenshots,
     files: files_,
@@ -140,6 +144,14 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
       agentRoutes: { device, governance, work, screenshots },
       screenshotsRoutes: { access: accessControl, screenshots },
       billingRoutes: { access: accessControl, billing },
+      platformRoutes: {
+        access: accessControl,
+        platform,
+        platformGuard,
+        auth,
+        redis,
+        loginLimitPerMin: env.AUTH_IP_LIMIT_PER_MIN,
+      },
     },
   };
 }
