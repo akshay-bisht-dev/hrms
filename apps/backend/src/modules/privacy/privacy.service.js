@@ -235,6 +235,14 @@ export function createPrivacyService({
 
     /** A person asks for themselves. @param {{ type: string, details?: string }} b */
     async createOwn(b) {
+      const open = await db().dataSubjectRequest.count({
+        where: { subjectUserId: ctx().userId, status: { in: ['RECEIVED', 'IN_PROGRESS'] } },
+      });
+      if (open >= 3)
+        throw new ConflictError(
+          'too_many_open',
+          'You already have 3 open requests. Wait for one to be answered.',
+        );
       const user = await platformDb().user.findUnique({
         where: { id: ctx().userId },
         select: { email: true },

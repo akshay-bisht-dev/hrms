@@ -135,6 +135,15 @@ test('access export: machine-readable JSON with the person’s data and no inter
     .expect(200);
 });
 
+test('one person can have at most three open requests (each one alerts the handlers)', async () => {
+  const p = await h.member(owner, ['employee'], 'privspam');
+  for (let i = 0; i < 3; i++)
+    await p.call('post', '/privacy/requests/me').send({ type: 'GRIEVANCE' }).expect(201);
+  expect(
+    (await p.call('post', '/privacy/requests/me').send({ type: 'GRIEVANCE' }).expect(409)).body.code,
+  ).toBe('too_many_open');
+});
+
 test('nobody handles their own request', async () => {
   const self = (await owner.call('post', '/privacy/requests/me').send({ type: 'OBJECTION' }).expect(201))
     .body;
