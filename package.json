@@ -2,7 +2,7 @@
   "name": "hrms",
   "private": true,
   "type": "module",
-  "description": "Workforce HRMS \u2014 multi-tenant HR and remote workforce management SaaS (JavaScript only)",
+  "description": "Workforce HRMS — multi-tenant HR and remote workforce management SaaS (JavaScript only)",
   "workspaces": [
     "packages/shared",
     "packages/payroll",
@@ -31,7 +31,8 @@
     "db:migrate:dev": "npm run db:migrate:dev -w apps/backend",
     "db:seed": "npm run db:seed -w apps/backend",
     "postinstall": "npm run db:generate",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "drill:restore": "node --env-file-if-exists=.env infrastructure/scripts/restore-drill.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

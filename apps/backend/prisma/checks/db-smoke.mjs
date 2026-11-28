@@ -746,6 +746,14 @@ await check(
     }),
   /Unique constraint/i,
 );
+await check(
+  'every trigger can be dumped and restored (no body ending in ";", found by the restore drill)',
+  async () => {
+    const rows =
+      await db.$queryRaw`SELECT TRIGGER_NAME AS name FROM information_schema.triggers WHERE trigger_schema = DATABASE() AND ACTION_STATEMENT LIKE '%;'`;
+    if (rows.length) throw new Error(`not dump-safe: ${rows.map((r) => r.name).join(', ')}`);
+  },
+);
 console.table(results);
 await db.$disconnect();
 process.exit(results.some((r) => r[1] !== 'pass') ? 1 : 0);
