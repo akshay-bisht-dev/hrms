@@ -22,6 +22,8 @@ import {
   monitoringRouter,
   screenshotsRouter,
 } from '../modules/monitoring/monitoring.routes.js';
+import { billingRouter } from '../modules/billing/billing.routes.js';
+import { platformRouter } from '../modules/platform/platform.routes.js';
 
 /**
  * Mounts all /api/v1 module routers. Every route must declare its access ('public', 'authenticated' or a
@@ -45,6 +47,8 @@ import {
  * @param {Parameters<typeof devicesRouter>[0]} [services.devicesRoutes]
  * @param {Parameters<typeof agentRouter>[0]} [services.agentRoutes]
  * @param {Parameters<typeof screenshotsRouter>[0]} [services.screenshotsRoutes]
+ * @param {Parameters<typeof billingRouter>[0]} [services.billingRoutes]
+ * @param {Parameters<typeof platformRouter>[0]} [services.platformRoutes]
  * @returns {import('express').Router}
  */
 export function apiRouter(services) {
@@ -138,6 +142,16 @@ export function apiRouter(services) {
     const r = screenshotsRouter(services.screenshotsRoutes);
     /** @type {any} */ (r).__mountpath = '/screenshots';
     router.use('/screenshots', r);
+  }
+  if (services?.billingRoutes) {
+    const r = billingRouter(services.billingRoutes);
+    /** @type {any} */ (r).__mountpath = '/billing';
+    router.use('/billing', r);
+  }
+  if (services?.platformRoutes) {
+    const r = platformRouter(services.platformRoutes);
+    /** @type {any} */ (r).__mountpath = '/platform';
+    router.use('/platform', r);
   }
   assertRoutesDeclared(router);
   return router;

@@ -315,6 +315,40 @@ describe('screenshots: only when the server agrees', () => {
     await agent(device.accessToken).post('/sessions/current/heartbeat').expect(200);
   });
 
+  test('an app older than the minimum version may not capture; the version check is public', async () => {
+    const v = (await request(h.app).get('/api/v1/devices/agent/latest-version').expect(200)).body;
+    expect(v).toMatchObject({
+      latest: expect.stringMatching(/^\d+\.\d+\.\d+$/),
+      minimum: expect.any(String),
+    });
+    const old = (path) =>
+      request(h.app)
+        .get(`/api/v1/agent${path}`)
+        .set('Authorization', `Bearer ${device.accessToken}`)
+        .set('X-Agent-Version', '0.0.1');
+    const me = (await old('/me').expect(200)).body;
+    expect(me.monitoring).toMatchObject({
+      captureAllowedOnThisDevice: false,
+      reason: 'UPDATE_REQUIRED',
+      update: { required: true },
+    });
+    const body = {
+      sessionId: session.id,
+      policyId: policy.id,
+      policyVersion: 1,
+      capturedAt: new Date().toISOString(),
+    };
+    const res = await request(h.app)
+      .post('/api/v1/agent/screenshots/slots')
+      .set('Authorization', `Bearer ${device.accessToken}`)
+      .set('X-Agent-Version', '0.0.1')
+      .send(body)
+      .expect(403);
+    expect(res.body.code).toBe('update_required');
+    const current = (await agent(device.accessToken).get('/me').expect(200)).body;
+    expect(current.monitoring.update).toBeNull();
+  });
+
   test('an outdated policy is refused; a valid capture uploads, is verified, stripped and thumbnailed', async () => {
     const body = {
       sessionId: session.id,

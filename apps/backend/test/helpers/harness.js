@@ -11,6 +11,9 @@ import { testEnv } from './test-env.js';
 export const PASSWORD = 'violet-tractor-91-lamp';
 const ORIGIN = 'http://app.test';
 
+/** Local signing secret for test webhook events. */
+export const WEBHOOK_SECRET = 'whsec_test_harness_only';
+
 export async function startHarness() {
   const DATABASE_URL = process.env.DATABASE_URL;
   if (!DATABASE_URL) throw new Error('DATABASE_URL is required for integration tests');
@@ -24,6 +27,8 @@ export async function startHarness() {
     S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY ?? 'local_dev_secret_key',
     S3_BUCKET_DOCUMENTS: 'hrms-test-documents',
     S3_BUCKET_REPORTS: 'hrms-test-reports',
+    // Signs test webhook events locally; never a real Stripe secret.
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   });
   initDb(DATABASE_URL);
   const redis = new Redis(REDIS_TEST_URL);

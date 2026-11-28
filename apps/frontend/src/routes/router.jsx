@@ -41,9 +41,13 @@ import { PayrollRunsPage } from '@/pages/payroll/PayrollRunsPage';
 import { PayrollRunPage } from '@/pages/payroll/PayrollRunPage';
 import { MyPayslipsPage } from '@/pages/payroll/MyPayslipsPage';
 import { PayrollSettingsPage } from '@/pages/settings/PayrollSettingsPage';
+import { BillingPage } from '@/pages/settings/BillingPage';
+import { PlatformConsole } from '@/pages/platform/PlatformPages';
 
 /** Route table. Each sprint adds its module routes under the signed-in shell. */
 export const routes = [
+  // Super Admin console: its own sign-in and token, outside the company app.
+  { path: 'platform', element: <PlatformConsole /> },
   {
     element: <AuthLayout />,
     children: [
@@ -92,6 +96,7 @@ export const routes = [
           { path: 'leave/calendar', element: <WhosAwayPage /> },
           { path: 'leave/reports', element: <LeaveReportPage /> },
           { path: 'settings/leave', element: <LeaveSettingsPage /> },
+          { path: 'settings/billing', element: <BillingPage /> },
           { path: 'payroll', element: <PayrollRunsPage /> },
           { path: 'payroll/runs/:id', element: <PayrollRunPage /> },
           { path: 'payslips', element: <MyPayslipsPage /> },

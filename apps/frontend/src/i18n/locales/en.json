@@ -44,7 +44,8 @@
     "timesheet": "Timesheet",
     "remoteWork": "Remote work",
     "screenshotReview": "Screenshot review",
-    "monitoringSettings": "Monitoring"
+    "monitoringSettings": "Monitoring",
+    "billing": "Billing"
   },
   "status": {
     "title": "System status",
@@ -190,7 +191,8 @@
   "common": {
     "cancel": "Cancel",
     "loading": "Loading…",
-    "close": "Close"
+    "close": "Close",
+    "save": "Save"
   },
   "resource": {
     "add": "Add",
@@ -1771,5 +1773,111 @@
       "DELETED": "Delete",
       "TIME_CORRECTED": "Restore and correct time"
     }
+  },
+  "billingBanner": {
+    "PAST_DUE": "A payment failed. Update the payment method soon: the company is suspended if it stays unpaid.",
+    "SUSPENDED": "This company is suspended: you can sign in, read and export data, but not make changes.",
+    "CANCELLED": "The subscription has ended: you can read and export data, but not make changes.",
+    "TRIAL": "Your free trial ends on {{date}}.",
+    "action": "Go to billing"
+  },
+  "billing": {
+    "title": "Billing",
+    "subtitle": "Your plan, payments and invoices. Payments are made on Stripe’s secure pages; card details never reach us.",
+    "noAccess": "You need the billing permission to see this page.",
+    "checkoutDone": "Thanks! Your payment is being confirmed. This page updates in a moment.",
+    "checkoutCancelled": "Checkout was cancelled. Nothing was charged.",
+    "statusHeading": "Subscription",
+    "status": {
+      "TRIAL": "Free trial",
+      "ACTIVE": "Active",
+      "PAST_DUE": "Payment overdue",
+      "SUSPENDED": "Suspended",
+      "CANCELLED": "Cancelled"
+    },
+    "plan": "Plan",
+    "activeEmployees": "Active employees",
+    "trialEnds": "Trial ends",
+    "graceEnds": "Pay by",
+    "seats": "Paid seats",
+    "renews": "Renews on",
+    "endsOn": "Ends on",
+    "manage": "Manage payment method and invoices",
+    "offline": "Online payment is not set up yet. Contact support to subscribe.",
+    "invoices": "Invoices",
+    "noInvoices": "No invoices yet.",
+    "invoiceNumber": "Number",
+    "invoiceDate": "Date",
+    "invoiceTotal": "Total",
+    "invoiceStatus": "Status",
+    "invoice": {
+      "PAID": "Paid",
+      "OPEN": "Open",
+      "VOID": "Void",
+      "UNCOLLECTIBLE": "Unpaid",
+      "DRAFT": "Draft"
+    },
+    "usage": "Usage on {{date}}",
+    "monitored": "With screen monitoring",
+    "storage": "Screenshot storage",
+    "choosePlan": "Choose a plan",
+    "interval": "Billing period",
+    "monthly": "Monthly",
+    "yearly": "Yearly",
+    "currentPlan": "Current",
+    "perEmployeeMonth": "{{price}} per employee per month",
+    "perEmployeeYear": "{{price}} per employee per year",
+    "noPrice": "Not available for this period.",
+    "upTo_one": "Up to {{count}} employee",
+    "upTo_other": "Up to {{count}} employees",
+    "unlimited": "Any number of employees",
+    "monitoringIncluded": "Screen monitoring available",
+    "subscribe": "Subscribe to {{plan}}"
+  },
+  "platform": {
+    "badge": "Platform",
+    "title": "Super Admin console",
+    "sections": "Console sections",
+    "tabs": {
+      "companies": "Companies",
+      "plans": "Plans and prices",
+      "events": "Payment events",
+      "audit": "Audit log"
+    },
+    "signIn": "Platform sign-in",
+    "signInHint": "For platform operators only. Enter your password and a code from your authenticator app. You are signed out after 15 minutes or when you reload.",
+    "code": "Two-step code",
+    "signInButton": "Sign in",
+    "search": "Search by name",
+    "status": "Status",
+    "allStatuses": "All statuses",
+    "apply": "Apply",
+    "company": "Company",
+    "country": "Country",
+    "created": "Created",
+    "members": "Members",
+    "noCompanyData": "Billing and usage only. Company data (people, pay, screenshots) is never shown here.",
+    "actions": "Actions",
+    "reason": "Reason",
+    "reasonHint": "At least 5 characters; recorded in the audit log.",
+    "days": "Days",
+    "suspend": "Suspend",
+    "reactivate": "Reactivate",
+    "extendTrial": "Extend trial",
+    "suspended": "The company is suspended.",
+    "reactivated": "The company is active again.",
+    "extended": "The trial was extended.",
+    "history": "Platform and billing history",
+    "noHistory": "Nothing recorded yet.",
+    "private": "Private",
+    "planCompanies_one": "{{count}} company",
+    "planCompanies_other": "{{count}} companies",
+    "setPrice": "Set a price",
+    "priceHint": "Prices apply to new subscriptions. Enter an exact amount such as 6 or 6.50.",
+    "currency": "Currency",
+    "amount": "Amount per employee",
+    "priceSaved": "Price saved.",
+    "eventsHint": "Payment events received but not applied yet (for example, for a company that does not exist yet). They are retried automatically.",
+    "noEvents": "Nothing waiting."
   }
 }

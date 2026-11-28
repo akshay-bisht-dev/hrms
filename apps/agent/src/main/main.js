@@ -14,7 +14,9 @@ import {
   desktopCapturer,
   ipcMain,
   nativeImage,
+  net,
   powerMonitor,
+  protocol,
   safeStorage,
   screen,
   session,
@@ -24,11 +26,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createApi, RevokedError } from './core/api.js';
 import { createController } from './core/controller.js';
 import { captureScreen, deviceFacts, foregroundApp, tokenStore } from './platform.js';
+import { startAutoUpdates } from './updates.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const PAGE = path.join(here, '..', 'renderer', 'index.html');
-const PAGE_URL = pathToFileURL(PAGE).href;
-const VERSION = '0.1.0';
+// The page is served from a private app:// scheme (not file://): file pages get no extra privileges (fuse off),
+// and only files inside the renderer folder can be read.
+const RENDERER_DIR = path.join(here, '..', 'renderer');
+const PAGE_URL = 'app://agent/index.html';
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true } }]);
+const VERSION = app.getVersion();
 const API_URL = (process.env.HRMS_API_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
 // Development and tests only: take the first screenshot sooner. Ignored in packaged builds.
 const FIRST_CAPTURE_MS =
@@ -56,7 +62,7 @@ let wasMonitoring = false;
 let lastState = { paired: false };
 
 const tokens = tokenStore({ dir: app.getPath('userData'), safeStorage });
-const api = createApi({ baseUrl: API_URL, tokens });
+const api = createApi({ baseUrl: API_URL, tokens, version: VERSION });
 
 const TRAY_ICON = nativeImage.createFromDataURL(
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMklEQVR4nGNgGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAUAAI8AAQ0YqbYAAAAASUVORK5CYII=',
@@ -192,7 +198,7 @@ function showWindow() {
     if (url !== PAGE_URL) e.preventDefault();
   });
   win.on('closed', () => (win = null));
-  win.loadFile(PAGE);
+  win.loadURL(PAGE_URL);
 }
 
 /** Starts the controller once this computer is paired. */
@@ -269,6 +275,13 @@ app.on('web-contents-created', (_e, contents) => {
 });
 
 app.whenReady().then(async () => {
+  protocol.handle('app', (req) => {
+    const u = new URL(req.url);
+    const file = path.join(RENDERER_DIR, path.normalize(decodeURIComponent(u.pathname)));
+    if (u.host !== 'agent' || !file.startsWith(RENDERER_DIR + path.sep))
+      return new Response('Not found', { status: 404 });
+    return net.fetch(pathToFileURL(file).href);
+  });
   // Strict CSP for everything the app loads; it only ever loads its own files.
   session.defaultSession.webRequest.onHeadersReceived((details, cb) =>
     cb({
@@ -302,4 +315,13 @@ app.whenReady().then(async () => {
   showWindow();
   if ((await tokens.get())?.refreshToken) await startController();
   else send({ paired: false });
+  startAutoUpdates({
+    app,
+    log: (msg, extra) => console.log(`[agent] ${msg}`, extra ?? ''),
+    onReady: (version) =>
+      new Notification({
+        title: 'Workforce HRMS',
+        body: `Version ${version} is ready. It installs when you quit the app.`,
+      }).show(),
+  }).catch(() => {});
 });

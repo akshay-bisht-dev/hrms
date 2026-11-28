@@ -397,14 +397,15 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
           data: { passwordHash: await hashPassword(password) },
         });
 
-      const membership = await db().tenantMembership.findFirst({
-        where: {
-          userId: user.id,
-          status: 'ACTIVE',
-          tenant: { status: { in: ['TRIAL', 'ACTIVE', 'PAST_DUE'] } },
-        },
+      // Suspended and cancelled companies can still sign in (read-only, export and billing); a company that is
+      // working normally is preferred when the person belongs to several.
+      const memberships = await db().tenantMembership.findMany({
+        where: { userId: user.id, status: 'ACTIVE' },
+        include: { tenant: { select: { status: true } } },
         orderBy: { joinedAt: 'asc' },
       });
+      const membership =
+        memberships.find((m) => ['TRIAL', 'ACTIVE', 'PAST_DUE'].includes(m.tenant.status)) ?? memberships[0];
       if (!membership)
         throw new ForbiddenError('no_active_membership', 'Your account is not linked to an active company');
 
@@ -506,6 +507,89 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
       const firstUse = await redis.set(`mfa:used:${jti}`, '1', 'EX', MFA_CHALLENGE_TTL_SEC, 'NX');
       if (!firstUse) throw new UnauthorizedError('challenge_expired', 'Start signing in again.');
       return this.completeLogin(user, String(claims.tid), true, meta);
+    },
+
+    /**
+     * Platform (Super Admin) sign-in: password and a TOTP code together, always. Same lockout as normal sign-in;
+     * the code can be used once. The token (aud=platform, 15 minutes, no refresh) gives no company data access.
+     * @param {{ email: string, password: string, code: string }} input @param {Meta} meta
+     */
+    async platformLogin({ email, password, code }, meta) {
+      const k = emailKey(email);
+      const lockTtl = await redis.ttl(`auth:lock:${k}`);
+      if (lockTtl > 0) throw new TooManyRequestsError(lockTtl);
+      const user = await db().user.findUnique({ where: { email }, include: { platformAdmin: true } });
+      const ok =
+        user?.passwordHash && user.status === 'ACTIVE' && user.emailVerifiedAt
+          ? await verifyPassword(user.passwordHash, password)
+          : await verifyAgainstDummy();
+      const fail = async () => {
+        const fails = await redis.incr(`auth:fail:${k}`);
+        if (fails === 1) await redis.expire(`auth:fail:${k}`, LOGIN_FAIL_WINDOW_SEC);
+        if (fails >= LOGIN_FAILS_BEFORE_LOCK) {
+          await redis.set(`auth:lock:${k}`, '1', 'EX', LOCK_SEC);
+          await redis.del(`auth:fail:${k}`);
+        }
+        if (user)
+          await audit(db(), {
+            tenantId: null,
+            actorUserId: user.id,
+            action: 'platform.login_failed',
+            entityType: 'User',
+            entityId: user.id,
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+          });
+        return GENERIC_LOGIN_ERROR();
+      };
+      if (!ok || !user?.platformAdmin) throw await fail();
+      const factor = await db().mfaFactor.findFirst({
+        where: { userId: user.id, type: 'TOTP', confirmedAt: { not: null } },
+      });
+      if (!factor)
+        throw new ForbiddenError(
+          'mfa_required',
+          'Platform administrators must set up two-step verification first',
+        );
+      const result = verifyTotp({
+        secret: cipher.decrypt(factor.secretEnc, user.id),
+        code,
+        lastUsedStep: factor.lastUsedStep,
+      });
+      const used = result.ok
+        ? (
+            await db().mfaFactor.updateMany({
+              where: {
+                id: factor.id,
+                OR: [{ lastUsedStep: null }, { lastUsedStep: { lt: BigInt(result.step) } }],
+              },
+              data: { lastUsedStep: BigInt(result.step) },
+            })
+          ).count === 1
+        : false;
+      if (!used) throw await fail();
+      await redis.del(`auth:fail:${k}`);
+      const ttlSec = 900;
+      const accessToken = await jwt.sign(
+        { pa: user.platformAdmin.id, role: user.platformAdmin.role },
+        { subject: user.id, audience: 'platform', ttlSec },
+      );
+      await audit(db(), {
+        tenantId: null,
+        actorType: 'PLATFORM_ADMIN',
+        actorUserId: user.id,
+        action: 'platform.login',
+        entityType: 'PlatformAdmin',
+        entityId: user.platformAdmin.id,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+      return {
+        accessToken,
+        expiresInSec: ttlSec,
+        role: user.platformAdmin.role,
+        displayName: user.displayName,
+      };
     },
 
     // ── Refresh & logout ────────────────────────────────────────────────────────
@@ -706,6 +790,8 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
           name: tenant.name,
           slug: tenant.slug,
           status: tenant.status,
+          statusReason: tenant.statusReason ?? null,
+          pastDueSince: tenant.pastDueSince ?? null,
           trialEndsAt: tenant.trialEndsAt,
           countryCode: tenant.countryCode,
         },
@@ -778,7 +864,7 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
     /** Active companies of the user, for the company switcher. @param {string} userId @param {string} currentTenantId */
     async listMemberships(userId, currentTenantId) {
       const rows = await db().tenantMembership.findMany({
-        where: { userId, status: 'ACTIVE', tenant: { status: { in: ['TRIAL', 'ACTIVE', 'PAST_DUE'] } } },
+        where: { userId, status: 'ACTIVE' },
         include: { tenant: true },
         orderBy: { joinedAt: 'asc' },
       });
@@ -786,6 +872,7 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
         tenantId: m.tenantId,
         name: m.tenant.name,
         slug: m.tenant.slug,
+        status: m.tenant.status,
         current: m.tenantId === currentTenantId,
       }));
     },
@@ -800,8 +887,7 @@ export function createAuthService({ env, platformDb, jwt, redis, queues, cipher,
         where: { tenantId_userId: { tenantId: targetTenantId, userId } },
         include: { tenant: true },
       });
-      if (!m || m.status !== 'ACTIVE' || !['TRIAL', 'ACTIVE', 'PAST_DUE'].includes(m.tenant.status))
-        throw new AppError(404, 'not_found', 'Not found');
+      if (!m || m.status !== 'ACTIVE') throw new AppError(404, 'not_found', 'Not found');
       const session = await startSession({ userId, tenantId: targetTenantId, mfa, meta });
       await revokeFamily(sessionId, 'switched_tenant');
       await audit(db(), {

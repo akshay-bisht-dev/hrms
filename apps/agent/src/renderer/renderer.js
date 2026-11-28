@@ -52,6 +52,7 @@ const REASONS = {
   NOTICE_PERIOD: 'The notice period has not ended yet.',
   NO_POLICY: 'No screenshot policy applies to you.',
   ACK_REQUIRED: 'Please read the notice below.',
+  UPDATE_REQUIRED: 'This version of the app is too old to take screenshots. Update it to continue.',
 };
 
 function render(error = null) {

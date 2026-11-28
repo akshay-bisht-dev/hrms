@@ -21,7 +21,8 @@
     "db:seed": "node --env-file-if-exists=../../.env prisma/seed.mjs",
     "db:check": "node --env-file-if-exists=../../.env prisma/checks/db-smoke.mjs",
     "keys:dev": "node scripts/keys-dev.mjs",
-    "storage:init": "node --env-file-if-exists=../../.env scripts/storage-init.mjs"
+    "storage:init": "node --env-file-if-exists=../../.env scripts/storage-init.mjs",
+    "platform:admin": "node --env-file-if-exists=../../.env scripts/platform-admin.mjs"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
@@ -48,6 +49,7 @@
     "pino-http": "^11.0.0",
     "rate-limit-redis": "^6.0.2",
     "sharp": "^0.35.5",
+    "stripe": "^23.1.0",
     "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.7"
   },

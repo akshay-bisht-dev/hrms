@@ -16,6 +16,12 @@ RUN npm run build -w apps/frontend
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine
 COPY infrastructure/nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY infrastructure/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
+# The headers snippet is a template: the image's entrypoint fills in STORAGE_IMG_ORIGIN at start.
+USER root
+RUN mkdir -p /etc/nginx/snippets && chown 101:101 /etc/nginx/snippets
+USER 101
+ENV NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx/snippets \
+    STORAGE_IMG_ORIGIN=""
+COPY infrastructure/nginx/security-headers.conf.template /etc/nginx/templates/security-headers.conf.template
 COPY --from=build /app/apps/frontend/dist /usr/share/nginx/html
 EXPOSE 8080

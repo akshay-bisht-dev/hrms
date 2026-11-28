@@ -1,5 +1,7 @@
 // @ts-check
 import { Router } from 'express';
+import { compareVersions } from '../../lib/version.js';
+import { ForbiddenError } from '../../lib/errors.js';
 import {
   AccessLogQuery,
   AcknowledgeBody,
@@ -30,6 +32,9 @@ import { validate } from '../../middleware/validate.js';
 import { registry } from '../../openapi/registry.js';
 import { attachmentDisposition } from '../../lib/storage.js';
 import { currentContext } from '../../lib/context.js';
+
+/** @typedef {{ latest: string, minimum: string, downloadUrl: string | null }} AgentVersions */
+const DEFAULT_VERSIONS = { latest: '0.1.0', minimum: '0.1.0', downloadUrl: null };
 
 const json = (/** @type {any} */ schema) => ({ body: { content: { 'application/json': { schema } } } });
 /** @param {string} base @param {string} tag */
@@ -76,6 +81,11 @@ d('post', '/register', 'Desktop app: connect with a pairing code', { request: js
 d('post', '/token/refresh', 'Desktop app: new access token (rotates the refresh token)', {
   request: json(RefreshDeviceBody),
 });
+d(
+  'get',
+  '/agent/latest-version',
+  'Desktop app: newest version, oldest version allowed to capture, download link',
+);
 d('get', '/me', 'Your connected computers');
 d('post', '/me/{id}/revoke', 'Disconnect one of your computers', {
   request: { params: IdParams, ...json(RevokeDeviceBody) },
@@ -188,10 +198,19 @@ export function monitoringRouter({ access, governance }) {
 }
 
 /**
- * @param {{ access: any, devices: any, redis?: any, registerLimitPerMin?: number }} deps
+ * @param {{ access: any, devices: any, redis?: any, registerLimitPerMin?: number, agentVersions?: AgentVersions }} deps
  */
-export function devicesRouter({ access, devices, redis, registerLimitPerMin = 20 }) {
+export function devicesRouter({
+  access,
+  devices,
+  redis,
+  registerLimitPerMin = 20,
+  agentVersions = DEFAULT_VERSIONS,
+}) {
   const r = Router();
+  r.get('/agent/latest-version', access.public(), (_req, res) =>
+    res.set('Cache-Control', 'public, max-age=300').json(agentVersions),
+  );
   const signedIn = access.authenticated();
   const manage = access.permission('manage_monitoring_policy');
   // Pairing codes are short, so registration is rate-limited per IP; refresh tokens are long and random.
@@ -230,21 +249,34 @@ export function devicesRouter({ access, devices, redis, registerLimitPerMin = 20
 /**
  * The desktop agent's API: every route needs a device token (deviceAccess). Sessions go through the same
  * work-session service as the web app, so the rules and the event log are identical.
- * @param {{ device: () => any, governance: any, work: any, screenshots: any }} deps
+ * @param {{ device: () => any, governance: any, work: any, screenshots: any, agentVersions?: AgentVersions }} deps
  */
-export function agentRouter({ device, governance, work, screenshots }) {
+export function agentRouter({ device, governance, work, screenshots, agentVersions = DEFAULT_VERSIONS }) {
   const r = Router();
-  r.get('/me', device(), async (_req, res) => {
+  // An app older than the minimum version may not capture (it may lack a fix the policy relies on). The app
+  // sends its version on every request; the version given at pairing is the fallback.
+  const isOutdated = (/** @type {import('express').Request} */ req) => {
+    const sent = req.get('x-agent-version') ?? '';
+    const version = /^\d+\.\d+\.\d+$/.test(sent)
+      ? sent
+      : /** @type {any} */ (currentContext()).device?.agentVersion;
+    return compareVersions(version, agentVersions.minimum) < 0;
+  };
+  r.get('/me', device(), async (req, res) => {
     const c = /** @type {any} */ (currentContext());
     const [status, monitoring] = await Promise.all([work.status(), governance.monitoringFor(c.employeeId)]);
     const d = c.device;
+    const outdated = isOutdated(req);
     res.set('Cache-Control', 'no-store').json({
       device: { id: d.id, status: d.status, ownership: d.ownership },
       work: status,
       // What the agent may do on this computer, decided by the server.
       monitoring: {
         ...monitoring,
+        ...(outdated && monitoring.enabled ? { reason: 'UPDATE_REQUIRED' } : {}),
+        update: outdated ? { required: true, ...agentVersions } : null,
         captureAllowedOnThisDevice:
+          !outdated &&
           monitoring.enabled &&
           d.status === 'ACTIVE' &&
           (monitoring.scope?.companyDevicesOnly === false || d.ownership === 'COMPANY_MANAGED'),
@@ -273,12 +305,17 @@ export function agentRouter({ device, governance, work, screenshots }) {
   r.post('/sessions/current/end', device(), validate({ body: SessionSignalBody }), async (req, res) =>
     res.json(await work.end(req.body)),
   );
-  r.post('/screenshots/slots', device(), validate({ body: SlotBody }), async (req, res) =>
+  r.post('/screenshots/slots', device(), validate({ body: SlotBody }), async (req, res) => {
+    if (isOutdated(req))
+      throw new ForbiddenError(
+        'update_required',
+        'This version of the app is too old to take screenshots. Update it.',
+      );
     res
       .status(201)
       .set('Cache-Control', 'no-store')
-      .json(await screenshots.slot(req.body)),
-  );
+      .json(await screenshots.slot(req.body));
+  });
   r.post(
     '/screenshots/:id/confirm',
     device(),

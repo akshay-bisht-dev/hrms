@@ -23,9 +23,9 @@ export class ApiError extends Error {
 
 /**
  * @param {{ baseUrl: string, tokens: { get: () => Promise<any>, save: (t: any) => Promise<void>, clear: () => Promise<void> },
- *           fetchImpl?: typeof fetch }} deps
+ *           fetchImpl?: typeof fetch, version?: string }} deps
  */
-export function createApi({ baseUrl, tokens, fetchImpl = fetch }) {
+export function createApi({ baseUrl, tokens, fetchImpl = fetch, version = '0.0.0' }) {
   if (!/^https:\/\//.test(baseUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(baseUrl))
     throw new Error('The API address must use HTTPS (plain HTTP is allowed only for localhost development)');
   /** @type {string | null} */
@@ -40,6 +40,7 @@ export function createApi({ baseUrl, tokens, fetchImpl = fetch }) {
     const res = await fetchImpl(`${baseUrl}/api/v1${path}`, {
       method,
       headers: {
+        'X-Agent-Version': version,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
       },

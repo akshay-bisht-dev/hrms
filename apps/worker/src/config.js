@@ -24,6 +24,11 @@ const Schema = z.object({
   S3_BUCKET_DOCUMENTS: z.string().min(3).default('hrms-documents'),
   S3_BUCKET_REPORTS: z.string().min(3).default('hrms-reports'),
   S3_BUCKET_SCREENSHOTS: z.string().min(3).default('hrms-screenshots'),
+  STRIPE_SECRET_KEY: z
+    .string()
+    .regex(/^(sk|rk)_(test|live)_/)
+    .optional(),
+  BILLING_GRACE_DAYS: z.coerce.number().int().min(0).max(60).default(14),
   DATA_ENCRYPTION_KEY: z.string().optional(),
   WORKER_FILES_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(4),
   WORKER_IMPORTS_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(1),

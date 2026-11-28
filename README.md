@@ -4,7 +4,7 @@ Multi-tenant HRMS and remote workforce management SaaS for small and medium comp
 **JavaScript only:** React + Vite, Node.js + Express, Prisma + MySQL 8.4, Redis + BullMQ, and later an Electron desktop agent.
 
 - Planning and design: [`docs/`](docs) (Phases 1–5) · Sprint records: [`docs/sprints/`](docs/sprints)
-- Status: **Sprint 10 (Desktop agent and screen monitoring)** complete. Sprint records: [`docs/sprints/`](docs/sprints).
+- Status: **Sprint 11 (Billing, Super Admin and desktop releases)** complete. Sprint records: [`docs/sprints/`](docs/sprints).
 
 ## Repository layout
 
@@ -98,7 +98,7 @@ Start the frontend on http://localhost:5173 in a third terminal:
 npm run dev:frontend
 ```
 
-The desktop agent arrives in Sprint 10 and will have its own `npm run dev -w apps/desktop-agent`.
+The desktop app is described under [Desktop app](#desktop-app-development).
 
 ### Local URLs
 
@@ -176,9 +176,33 @@ The desktop app talks to the API at `HRMS_API_URL` (default `http://localhost:30
 HRMS_API_URL=http://localhost:3000 npm start -w apps/agent
 ```
 
-In the web app, open **My work → Connect the desktop app** and enter the code in the app. Screenshots are taken only when the company completed **Settings → Monitoring**, the person's country allows it, the notice period has passed, the person read the notice, an administrator approved the computer, and a work session is running. Signing, notarization and auto-update come in Sprint 11; until then the app runs unpacked for development only.
+In the web app, open **My work → Connect the desktop app** and enter the code in the app. Screenshots are taken only when the company completed **Settings → Monitoring**, the person's country allows it, the notice period has passed, the person read the notice, an administrator approved the computer, and a work session is running. Installers are built by `npm run dist -w apps/agent` (see [Desktop releases](#desktop-releases)).
 
 On Linux the app needs `xdotool` (X11). Wayland is not supported for screenshots.
+
+## Desktop releases
+
+Pushing a tag `agent-vX.Y.Z` (matching `apps/agent/package.json`) runs `.github/workflows/desktop-release.yml`: tests, then macOS, Windows and Linux builds, a fuse check, checksums, and a **draft** GitHub release that a person reviews and publishes. Locally, an unpacked build for your platform:
+
+```bash
+npm run dist:dir -w apps/agent
+```
+
+- **Signing is driven by repository secrets only** (`MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD`, `APPLE_API_KEY_P8_BASE64`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, `WIN_CERT_PFX_BASE64`, `WIN_CERT_PASSWORD`, `WIN_PUBLISHER_NAME`). Without them, builds are named `…-unsigned`, never auto-update, and the release notes say so.
+- Electron fuses are set at package time (no RunAsNode, no `NODE_OPTIONS` or inspect flags, app only from an integrity-checked archive).
+- Apps older than `AGENT_MIN_VERSION` are refused screenshots by the server and told to update.
+
+## Billing and the Super Admin console
+
+- Companies manage their plan at **Settings → Billing** (needs `subscription.manage`). Payment happens on Stripe's hosted pages. Locally, leave `STRIPE_SECRET_KEY` empty and the page says online payment is not set up.
+- Stripe sends webhooks to `POST /api/v1/billing/webhooks/stripe`. Set `STRIPE_WEBHOOK_SECRET` to that endpoint's signing secret. For local testing: `stripe listen --forward-to localhost:3000/api/v1/billing/webhooks/stripe`.
+- The **Super Admin console** is at `/platform`. It has its own sign-in (password and a two-step code every time, 15 minutes, nothing stored in the browser). It shows billing and usage only, never company data. Access is granted only from the command line, to a person with a verified account and two-step verification:
+
+```bash
+npm run platform:admin -w apps/backend -- grant someone@example.com OWNER
+```
+
+Roles: `OWNER` (everything), `SUPPORT` (companies, trials), `BILLING` (suspend, reactivate, prices, payment events), `SECURITY` (audit log). `list` and `revoke <email>` are also available.
 
 ## Production-like stack in Docker
 
@@ -211,5 +235,7 @@ docker build --secret id=extra_ca,src=/path/to/proxy-ca.pem -f infrastructure/do
 | A work session never shows "Disconnected" or never closes        | The sweeper runs in the worker. Start it and run `npm run scheduler -w apps/worker` once. The page sends a signal only while a work session runs.                                                                                                            |
 | Desktop app shows "last skipped: could not check"                | It can't tell which application is in front, so it skips the screenshot rather than risk capturing an excluded app. On Linux install `xdotool`; on macOS allow Accessibility for the app.                                                                    |
 | Desktop app: "Running as root without --no-sandbox"              | Only in containers running as root: start it with `--no-sandbox` and `HRMS_AGENT_CI_NO_OS_SANDBOX=1` (development builds only; packaged builds always use the OS sandbox).                                                                                   |
+| "Online payment is not set up yet" on Settings → Billing         | `STRIPE_SECRET_KEY` is empty (expected locally). Webhooks also need `STRIPE_WEBHOOK_SECRET`.                                                                                                                                                                 |
+| Every change answers "subscription_required" (402)               | The company is suspended or cancelled: pay in Settings → Billing, or reactivate it in the Super Admin console. Reading, export and billing still work.                                                                                                       |
 | Clock-in says "Your sign-in is not linked to an employee record" | Link the account in Settings → Members, or invite the person from their employee profile (_Invite to sign in_).                                                                                                                                              |
 | Jest says "did not exit one second after the test run"           | A test left a Redis or DB connection open. BullMQ does not close connections it is given; close them in `afterAll`.                                                                                                                                          |

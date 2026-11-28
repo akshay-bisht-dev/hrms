@@ -65,8 +65,41 @@ export const EnvSchema = z
     S3_BUCKET_REPORTS: z.string().min(3).default('hrms-reports'),
     S3_BUCKET_SCREENSHOTS: z.string().min(3).default('hrms-screenshots'),
     AUTH_EMAIL_IP_LIMIT_PER_HOUR: z.coerce.number().int().min(3).max(10000).default(30),
+    // ── Sprint 11: billing (Stripe) and the desktop app's versions ──
+    /** Stripe secret key (test or live). Without it, checkout and the customer portal are unavailable (503). */
+    STRIPE_SECRET_KEY: z
+      .string()
+      .regex(/^(sk|rk)_(test|live)_/)
+      .optional(),
+    /** Signing secret of the Stripe webhook endpoint; webhooks are refused without it. */
+    STRIPE_WEBHOOK_SECRET: z
+      .string()
+      .regex(/^whsec_/)
+      .optional(),
+    /** Days a company may stay PAST_DUE before it is suspended. */
+    BILLING_GRACE_DAYS: z.coerce.number().int().min(0).max(60).default(14),
+    /** Desktop app: newest version, the oldest version still allowed to capture, and where to download. */
+    AGENT_LATEST_VERSION: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .default('0.1.0'),
+    AGENT_MIN_VERSION: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .default('0.1.0'),
+    AGENT_DOWNLOAD_URL: z.url().optional(),
   })
   .superRefine((e, ctx) => {
+    if (
+      e.NODE_ENV === 'production' &&
+      e.STRIPE_SECRET_KEY?.includes('_test_') &&
+      !e.APP_URL?.includes('staging')
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STRIPE_SECRET_KEY'],
+        message: 'A Stripe test key is not allowed in production',
+      });
     if (e.NODE_ENV === 'production' && e.COOKIE_SECURE === false) {
       ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'must be true in production' });
     }

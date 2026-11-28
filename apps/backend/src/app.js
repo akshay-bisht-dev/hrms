@@ -83,6 +83,8 @@ export function createApp({ env, logger, readinessChecks, services }) {
       maxAge: 600,
     }),
   );
+  // Payment webhooks are verified against the exact bytes sent, so they are not parsed as JSON here.
+  app.use('/api/v1/billing/webhooks', express.raw({ type: '*/*', limit: '1mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 

@@ -101,6 +101,9 @@ services:
     profiles: [app]
     image: hrms-frontend:dev
     build: { context: ., dockerfile: infrastructure/docker/frontend.Dockerfile }
+    environment:
+      # Signed screenshot links are served by local S3 storage; production sets the bucket's HTTPS origin.
+      STORAGE_IMG_ORIGIN: http://localhost:9000
     ports: ['8080:8080']
     depends_on: [api]
 

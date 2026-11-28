@@ -28,6 +28,7 @@ import {
   Shield,
   UserRound,
   Users,
+  CreditCard,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/services/api';
@@ -263,6 +264,12 @@ export function AppShell() {
             {t('nav.payrollSettings')}
           </NavLink>
         )}
+        {can('subscription.manage') && (
+          <NavLink to="/settings/billing" className={link}>
+            <CreditCard aria-hidden="true" className="size-4" />
+            {t('nav.billing')}
+          </NavLink>
+        )}
         {can('members.invite') && (
           <NavLink to="/settings/members" className={link}>
             <Users aria-hidden="true" className="size-4" />
@@ -303,9 +310,41 @@ export function AppShell() {
               </Button>
             </div>
           )}
+          <BillingBanner tenant={me?.tenant} canManage={can('subscription.manage')} />
           <Outlet />
         </div>
       </main>
+    </div>
+  );
+}
+
+/** Says when the company cannot work normally (payment overdue, suspended, cancelled) or a trial ends soon. */
+function BillingBanner({ tenant, canManage }) {
+  const { t, i18n } = useTranslation();
+  if (!tenant) return null;
+  const date = (d) => (d ? new Date(d).toLocaleDateString(i18n.language, { dateStyle: 'medium' }) : '');
+  const soon = tenant.trialEndsAt && new Date(tenant.trialEndsAt).getTime() - Date.now() < 7 * 86_400_000;
+  const show =
+    ['PAST_DUE', 'SUSPENDED', 'CANCELLED'].includes(tenant.status) || (tenant.status === 'TRIAL' && soon);
+  if (!show) return null;
+  const tone =
+    tenant.status === 'TRIAL'
+      ? 'border-blue-200 bg-primary-soft text-blue-900'
+      : 'border-amber-200 bg-warning-soft text-amber-900';
+  return (
+    <div
+      role="status"
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border px-4 py-3 text-sm ${tone}`}
+    >
+      <span>
+        {t(`billingBanner.${tenant.status}`, { date: date(tenant.trialEndsAt) })}
+        {tenant.statusReason && tenant.status !== 'TRIAL' ? ` ${tenant.statusReason}` : ''}
+      </span>
+      {canManage && (
+        <Button asChild size="sm" variant="secondary">
+          <Link to="/settings/billing">{t('billingBanner.action')}</Link>
+        </Button>
+      )}
     </div>
   );
 }

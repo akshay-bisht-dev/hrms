@@ -10,6 +10,9 @@ import { createNotificationsProcessor } from './processors/notifications.js';
 import { createFilesProcessor, createImportsProcessor } from './processors/tenant-jobs.js';
 import { createWorkSessionsProcessor } from './processors/work-sessions.js';
 import { createScreenshotsProcessor } from './processors/screenshots.js';
+import { createBillingProcessor } from './processors/billing.js';
+import { createBillingService } from '@hrms/backend/modules/billing/billing.service.js';
+import { createStripeGateway } from '@hrms/backend/modules/billing/gateway.js';
 import { createGovernanceService } from '@hrms/backend/modules/monitoring/governance.service.js';
 import { createScreenshotsService } from '@hrms/backend/modules/monitoring/screenshots.service.js';
 import { createAttendanceService } from '@hrms/backend/modules/attendance/attendance.service.js';
@@ -75,6 +78,15 @@ const screenshotsQueue = new Queue(QUEUES.SCREENSHOTS, {
   connection,
   defaultJobOptions: DEFAULT_JOB_OPTIONS,
 });
+// A normal (non-queue) Redis client, so billing can clear the API's cached company status after a change.
+const cacheRedis = createRedis(config.REDIS_URL);
+const billing = createBillingService({
+  gateway: createStripeGateway({ secretKey: config.STRIPE_SECRET_KEY }),
+  redis: cacheRedis,
+  appUrl: 'http://localhost', // not used by background jobs
+  graceDays: config.BILLING_GRACE_DAYS,
+});
+const billingQueue = new Queue(QUEUES.BILLING, { connection, defaultJobOptions: DEFAULT_JOB_OPTIONS });
 const payrollConfig = createPayrollConfigService();
 const payrollRuns = createPayrollRunService({
   config: payrollConfig,
@@ -124,6 +136,14 @@ const workers = [
     { connection, concurrency: config.WORKER_WORK_SESSIONS_CONCURRENCY },
   ),
   new Worker(
+    QUEUES.BILLING,
+    guarded(createBillingProcessor({ billing, platformDb, queue: billingQueue, logger })),
+    {
+      connection,
+      concurrency: 2,
+    },
+  ),
+  new Worker(
     QUEUES.SCREENSHOTS,
     guarded(createScreenshotsProcessor({ screenshots, platformDb, queue: screenshotsQueue, logger })),
     { connection, concurrency: config.WORKER_SCREENSHOTS_CONCURRENCY },
@@ -156,6 +176,8 @@ async function shutdown(signal) {
   await Promise.allSettled(workers.map((w) => w.close()));
   await workSessionsQueue.close().catch(() => {});
   await screenshotsQueue.close().catch(() => {});
+  await billingQueue.close().catch(() => {});
+  await cacheRedis.quit().catch(() => {});
   await connection.quit().catch(() => {});
   await closeDb().catch(() => {});
   logger.info('Worker stopped');
