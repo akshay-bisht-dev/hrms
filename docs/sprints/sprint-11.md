@@ -1,6 +1,6 @@
 # Sprint 11 — Billing, Super Admin and desktop releases
 
-Status: **Awaiting approval** · Date: 2026-11-28 · Branch: `sprint-11/release-billing`
+Status: **Approved** · Date: 2026-11-28 · Branch: `sprint-11/release-billing`
 
 ## 1. Objectives
 - Companies can pay for the product: per-employee plans, Stripe checkout and customer portal, invoices and usage.
@@ -197,4 +197,4 @@ Status: **Awaiting approval** · Date: 2026-11-28 · Branch: `sprint-11/release-
 ![Packaged desktop app (Linux, unsigned)](sprint-11/agent-packaged-linux.png)
 
 ## 12. Approval
-Awaiting the owner's approval. On approval: pull request to `main`, merge after CI passes, then Sprint 12.
+Approved by the owner on 2026-11-28; merged to `main` through a pull request after CI passed. Installers stay unsigned until certificates are added as repository secrets.
