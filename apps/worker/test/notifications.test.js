@@ -11,11 +11,28 @@ test('every template renders subject, text and html', () => {
       resetUrl: 'https://app.example/r',
       loginUrl: 'https://app.example/l',
       minutes: '30',
+      title: 'Your leave was approved',
+      text: 'There is an update on your leave request.',
+      company: 'Acme',
     });
     expect(out.subject.length).toBeGreaterThan(5);
     expect(out.text).toContain('Workforce HRMS');
     expect(out.html).toMatch(/^<!doctype html>/);
   }
+});
+
+test('app notices carry a title, one line and a link; everything is escaped', () => {
+  const out = renderEmail('notice', {
+    title: 'Your leave was <b>approved</b>',
+    text: 'Update <script>x</script>',
+    company: 'Acme & Co',
+    url: 'https://app.example/leave',
+  });
+  expect(out.subject).toBe('Your leave was <b>approved</b>'); // plain-text subject
+  expect(out.html).not.toContain('<script>');
+  expect(out.html).toContain('Acme &amp; Co');
+  expect(out.text).toContain('Open Workforce HRMS to see the details.');
+  expect(out.text).toContain('https://app.example/leave');
 });
 
 test('values are HTML-escaped', () => {

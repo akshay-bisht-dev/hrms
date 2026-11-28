@@ -26,6 +26,8 @@ import { createCipher } from '@hrms/backend/lib/crypto.js';
 import { createEmployeesService } from '@hrms/backend/modules/employees/employees.service.js';
 import { createImportsService } from '@hrms/backend/modules/employees/imports.js';
 import { blindIndexKeyFrom } from '@hrms/backend/services.js';
+import { createNotificationsService } from '@hrms/backend/modules/notifications/notifications.service.js';
+import { setNotifier } from '@hrms/backend/lib/notify.js';
 
 const config = loadWorkerConfig(process.env);
 const logger = createLogger({ level: config.LOG_LEVEL, name: 'hrms-worker' });
@@ -87,6 +89,17 @@ const billing = createBillingService({
   graceDays: config.BILLING_GRACE_DAYS,
 });
 const billingQueue = new Queue(QUEUES.BILLING, { connection, defaultJobOptions: DEFAULT_JOB_OPTIONS });
+// Jobs that tell people something (payslips ready, exports ready) use the same notifications as the API.
+const notificationsQueue = new Queue(QUEUES.NOTIFICATIONS, {
+  connection,
+  defaultJobOptions: DEFAULT_JOB_OPTIONS,
+});
+const notifications = createNotificationsService({
+  queues: { notifications: notificationsQueue },
+  appUrl: config.APP_URL.replace(/\/+$/, ''),
+  logger,
+});
+setNotifier(notifications.safeSend);
 const payrollConfig = createPayrollConfigService();
 const payrollRuns = createPayrollRunService({
   config: payrollConfig,
@@ -177,6 +190,7 @@ async function shutdown(signal) {
   await workSessionsQueue.close().catch(() => {});
   await screenshotsQueue.close().catch(() => {});
   await billingQueue.close().catch(() => {});
+  await notificationsQueue.close().catch(() => {});
   await cacheRedis.quit().catch(() => {});
   await connection.quit().catch(() => {});
   await closeDb().catch(() => {});

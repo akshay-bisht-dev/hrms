@@ -21,6 +21,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import { keys } from '../../lib/storage.js';
 import { addDays, localYmd, zonedTime } from '../../lib/time.js';
 import { employeeScope } from '../employees/scope.js';
+import { notify } from '../../lib/notify.js';
 
 const ctx = () => /** @type {any} */ (currentContext());
 const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
@@ -507,6 +508,11 @@ export function createScreenshotsService({
         entityType: 'ScreenshotDispute',
         entityId: id,
         changes: { outcome: b.outcome },
+      });
+      await notify({
+        type: 'screenshot.dispute_resolved',
+        toEmployees: [d.employeeId],
+        params: { outcome: b.outcome.toLowerCase().replaceAll('_', ' ') },
       });
       return { id, status: b.outcome };
     },

@@ -67,6 +67,16 @@ beforeAll(async () => {
     await post('/tenants/invitations', { email: h.uniqueEmail('apending'), roleIds: [ids.role] })
   ).id;
   ids.session = (await A.call('get', '/auth/sessions').expect(200)).body.data[0].id;
+  await runWithContext(
+    { requestId: 'x', tenantId: A.tenantId, userId: member.userId },
+    async () =>
+      await h.services.notifications.send({
+        type: 'payroll.payslip_ready',
+        toUsers: [A.userId],
+        params: { period: 'A period' },
+      }),
+  );
+  ids.notification = (await A.call('get', '/notifications').expect(200)).body.data[0].id;
   const emp = await post('/employees', {
     firstName: 'A person',
     legalEntityId: ids.legalEntity,
@@ -327,6 +337,7 @@ function fixtureFor(method, path) {
     [/^\/attendance\/shifts\/:id$/, { id: ids.shift }, { name: 'Pwned' }],
     [/^\/work\/sessions\/:id$/, { id: ids.workSession }, undefined],
     [/^\/projects\/:id$/, { id: ids.project }, { name: 'Pwned' }],
+    [/^\/notifications\/:id\/read$/, { id: ids.notification }, undefined],
     [
       /^\/monitoring\/activations\/:id(\/(complete|pause|resume))?$/,
       { id: ids.activation },
@@ -509,6 +520,7 @@ test('every id route answers 404 to another tenant (generated from the route reg
     /^\/payroll\/tax-declarations\/me\/:fy$/,
     /^\/work-reports\/me\/:date(\/submit)?$/,
     /^\/timesheets\/me\/:date\/submit$/,
+    /^\/notification-templates\/:key(\/preview)?$/, // the caller's own company wording
   ];
   // Device routes are covered by their own test below (they take a device token, not a web session).
   const routes = listRoutes(apiRouter(h.services.routes)).filter(

@@ -1,27 +1,33 @@
 // ── Tenancy, RBAC, billing, audit ──
 
 model Tenant {
-  id                    String                 @id @db.Char(36)
-  slug                  String                 @unique @db.VarChar(63)
-  name                  String                 @db.VarChar(200)
-  status                TenantStatus           @default(TRIAL)
-  region                String                 @db.VarChar(20)
-  countryCode           String                 @map("country_code") @db.Char(2)
-  defaultCurrency       String                 @map("default_currency") @db.Char(3)
-  defaultLocale         String                 @default("en") @map("default_locale") @db.VarChar(16)
-  timezone              String                 @db.VarChar(64)
-  planId                String?                @map("plan_id") @db.Char(36)
-  trialEndsAt           DateTime?              @map("trial_ends_at") @db.DateTime(3)
-  suspendedAt           DateTime?              @map("suspended_at") @db.DateTime(3)
-  /** When the company went PAST_DUE (start of the grace period). */
-  pastDueSince          DateTime?              @map("past_due_since") @db.DateTime(3)
-  /** Why the company is suspended or cancelled, in words the company sees. */
-  statusReason          String?                @map("status_reason") @db.VarChar(200)
-  /** The company's customer at the payment provider (Stripe), created at the first checkout. */
-  billingCustomerId     String?                @unique @map("billing_customer_id") @db.VarChar(120)
-  createdAt             DateTime               @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt             DateTime               @updatedAt @map("updated_at") @db.DateTime(3)
-  plan                  Plan?                  @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  id                    String                   @id @db.Char(36)
+  slug                  String                   @unique @db.VarChar(63)
+  name                  String                   @db.VarChar(200)
+  status                TenantStatus             @default(TRIAL)
+  region                String                   @db.VarChar(20)
+  countryCode           String                   @map("country_code") @db.Char(2)
+  defaultCurrency       String                   @map("default_currency") @db.Char(3)
+  defaultLocale         String                   @default("en") @map("default_locale") @db.VarChar(16)
+  timezone              String                   @db.VarChar(64)
+  planId                String?                  @map("plan_id") @db.Char(36)
+  trialEndsAt           DateTime?                @map("trial_ends_at") @db.DateTime(3)
+  suspendedAt           DateTime?                @map("suspended_at") @db.DateTime(3)
+  /**
+   * When the company went PAST_DUE (start of the grace period).
+   */
+  pastDueSince          DateTime?                @map("past_due_since") @db.DateTime(3)
+  /**
+   * Why the company is suspended or cancelled, in words the company sees.
+   */
+  statusReason          String?                  @map("status_reason") @db.VarChar(200)
+  /**
+   * The company's customer at the payment provider (Stripe), created at the first checkout.
+   */
+  billingCustomerId     String?                  @unique @map("billing_customer_id") @db.VarChar(120)
+  createdAt             DateTime                 @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime                 @updatedAt @map("updated_at") @db.DateTime(3)
+  plan                  Plan?                    @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   tenantMemberships     TenantMembership[]
   roles                 Role[]
   breakGlassGrants      BreakGlassGrant[]
@@ -38,6 +44,8 @@ model Tenant {
   bulkImportJobs        BulkImportJob[]
   approvalSteps         ApprovalStep[]
   dataSubjectRequests   DataSubjectRequest[]
+  notificationPrefs     NotificationPreference[]
+  reportExports         ReportExport[]
   shifts                Shift[]
   overtimeRules         OvertimeRule[]
   attendancePolicies    AttendancePolicy[]
@@ -188,7 +196,9 @@ model Subscription {
   currentPeriodStart     DateTime           @map("current_period_start") @db.DateTime(3)
   currentPeriodEnd       DateTime           @map("current_period_end") @db.DateTime(3)
   cancelAt               DateTime?          @map("cancel_at") @db.DateTime(3)
-  /** Time of the newest provider event applied, so older events that arrive late are ignored. */
+  /**
+   * Time of the newest provider event applied, so older events that arrive late are ignored.
+   */
   providerUpdatedAt      DateTime?          @map("provider_updated_at") @db.DateTime(3)
   createdAt              DateTime           @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt              DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
@@ -330,6 +340,55 @@ model Notification {
 
   @@index([tenantId, recipientUserId, readAt])
   @@map("notifications")
+}
+
+/**
+ * Email on or off per notification category for one person in one company (in-app is always kept).
+ */
+model NotificationPreference {
+  tenantId  String   @map("tenant_id") @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  category  String   @db.VarChar(30)
+  email     Boolean
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, userId, category])
+  @@map("notification_preferences")
+}
+
+/**
+ * An export a person asked for: built by the worker into private storage, downloaded through short-lived links.
+ */
+model ReportExport {
+  id          String             @id @db.Char(36)
+  tenantId    String             @map("tenant_id") @db.Char(36)
+  requestedBy String             @map("requested_by") @db.Char(36)
+  reportKey   String             @map("report_key") @db.VarChar(60)
+  params      Json
+  status      ReportExportStatus @default(QUEUED)
+  rowCount    Int?               @map("row_count")
+  storageKey  String?            @map("storage_key") @db.VarChar(300)
+  bytes       Int?
+  sha256      String?            @db.Char(64)
+  error       String?            @db.VarChar(300)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  finishedAt  DateTime?          @map("finished_at") @db.DateTime(3)
+  expiresAt   DateTime?          @map("expires_at") @db.DateTime(3)
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, requestedBy, createdAt])
+  @@index([status, expiresAt])
+  @@map("report_exports")
+}
+
+enum ReportExportStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  EXPIRED
 }
 
 model MessageTemplate {

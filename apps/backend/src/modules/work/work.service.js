@@ -33,6 +33,7 @@ import { REMOTE_LOCATION_TYPES } from '../attendance/engine.js';
 import { SIGNALS, computeTimeline } from './session-engine.js';
 import { stopRunningTimers } from '../tasks/timers.js';
 import { assertWeekOpen } from '../timesheets/lock.js';
+import { notify } from '../../lib/notify.js';
 
 const ctx = () => /** @type {any} */ (currentContext());
 const fullName = (/** @type {any} */ e) => [e.firstName, e.lastName].filter(Boolean).join(' ');
@@ -1117,6 +1118,15 @@ export function createWorkService({ attendance, mfaEnforce = true, now = () => n
           changes: { kind: c.kind, ...(d.comment ? { comment: d.comment } : {}) },
         });
       });
+      const day = await db().workSession.findUnique({
+        where: { id: c.sessionId },
+        select: { workDate: true },
+      });
+      await notify({
+        type: 'work.correction_decided',
+        toEmployees: [c.employeeId],
+        params: { decision: d.decision.toLowerCase(), date: dateToYmd(day?.workDate ?? null) ?? '' },
+      });
       return correctionDto(await db().workCorrection.findUnique({ where: { id } }));
     },
 
@@ -1258,6 +1268,15 @@ export function createWorkService({ attendance, mfaEnforce = true, now = () => n
         entityType: 'WfhRequest',
         entityId: id,
         changes: d.comment ? { comment: d.comment } : undefined,
+      });
+      await notify({
+        type: 'wfh.decided',
+        toEmployees: [r.employeeId],
+        params: {
+          decision: d.decision.toLowerCase(),
+          from: dateToYmd(r.fromDate) ?? '',
+          to: dateToYmd(r.toDate) ?? '',
+        },
       });
       return wfhDto(await db().wfhRequest.findUnique({ where: { id }, include: { workLocation: true } }));
     },

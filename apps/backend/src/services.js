@@ -21,6 +21,8 @@ import { createDashboardsService } from './modules/dashboards/dashboards.service
 import { createGovernanceService } from './modules/monitoring/governance.service.js';
 import { createBillingService } from './modules/billing/billing.service.js';
 import { createStripeGateway } from './modules/billing/gateway.js';
+import { createNotificationsService } from './modules/notifications/notifications.service.js';
+import { setNotifier } from './lib/notify.js';
 import { createPlatformService, platformAccess } from './modules/platform/platform.service.js';
 import { createDevicesService, deviceAccess } from './modules/monitoring/devices.service.js';
 import { createScreenshotsService } from './modules/monitoring/screenshots.service.js';
@@ -43,6 +45,8 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
   const auth = createAuthService({ env, platformDb, jwt, redis, queues, cipher, logger, breachCheck });
   const files_ = files ?? storage(createS3(env));
   const buckets = { documents: env.S3_BUCKET_DOCUMENTS, reports: env.S3_BUCKET_REPORTS };
+  const notifications = createNotificationsService({ queues, appUrl: appUrl(env), logger });
+  setNotifier(notifications.safeSend);
   const billing = createBillingService({
     gateway: createStripeGateway({
       secretKey: env.STRIPE_SECRET_KEY,
@@ -112,6 +116,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     dashboards,
     governance,
     billing,
+    notifications,
     platform,
     devices,
     screenshots,
@@ -150,6 +155,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
       agentRoutes: { device, governance, work, screenshots, agentVersions },
       screenshotsRoutes: { access: accessControl, screenshots },
       billingRoutes: { access: accessControl, billing },
+      notificationsRoutes: { access: accessControl, notifications },
       platformRoutes: {
         access: accessControl,
         platform,
