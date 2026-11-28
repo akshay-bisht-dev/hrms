@@ -29,6 +29,11 @@ import {
   UserRound,
   Users,
   CreditCard,
+  Bell,
+  FileBarChart,
+  ShieldCheck,
+  Lock,
+  MessageSquareText,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/services/api';
@@ -61,6 +66,13 @@ export function AppShell() {
       isActive ? 'bg-primary-soft font-semibold text-primary-hover' : 'text-slate-700 hover:bg-bg',
     );
   const needsMfa = me?.mfa.requiredForRole && !me?.mfa.enabled;
+  // Unread notifications, checked every minute and when the window regains focus.
+  const unread = useQuery({
+    queryKey: ['notifications', 'unread'],
+    queryFn: () => apiFetch('/api/v1/notifications/unread-count'),
+    refetchInterval: 60_000,
+  });
+  const unreadCount = unread.data?.count ?? 0;
   // Owns the work-session heartbeat for the whole app (only while a session runs).
   const work = useWorkSession();
   const working = work.data?.active ?? null;
@@ -112,6 +124,16 @@ export function AppShell() {
             {working.status === 'ON_BREAK' ? t('nav.workOnBreak') : t('nav.workSignal')}
           </Link>
         )}
+        <NavLink to="/notifications" className={link}>
+          <Bell aria-hidden="true" className="size-4" />
+          {t('nav.notifications')}
+          {unreadCount > 0 && (
+            <span className="ms-auto rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-white">
+              {unreadCount > 99 ? '99+' : unreadCount}
+              <span className="sr-only"> {t('nav.unread')}</span>
+            </span>
+          )}
+        </NavLink>
         <NavLink to="/" end className={link}>
           <Activity aria-hidden="true" className="size-4" />
           {t('nav.systemStatus')}
@@ -223,6 +245,16 @@ export function AppShell() {
             {t('nav.payrollRuns')}
           </NavLink>
         )}
+        {(can('reports.view') || can('reports.export')) && (
+          <NavLink to="/reports" className={link}>
+            <FileBarChart aria-hidden="true" className="size-4" />
+            {t('nav.reports')}
+          </NavLink>
+        )}
+        <NavLink to="/me/privacy" className={link}>
+          <Lock aria-hidden="true" className="size-4" />
+          {t('nav.myPrivacy')}
+        </NavLink>
         <span className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-text-muted">
           {t('nav.settings')}
         </span>
@@ -280,6 +312,18 @@ export function AppShell() {
           <NavLink to="/settings/roles" className={link}>
             <KeyRound aria-hidden="true" className="size-4" />
             {t('nav.roles')}
+          </NavLink>
+        )}
+        {can('company.profile.manage') && (
+          <NavLink to="/settings/notifications" className={link}>
+            <MessageSquareText aria-hidden="true" className="size-4" />
+            {t('nav.notificationTemplates')}
+          </NavLink>
+        )}
+        {can('privacy.requests.manage') && (
+          <NavLink to="/settings/privacy" className={link}>
+            <ShieldCheck aria-hidden="true" className="size-4" />
+            {t('nav.privacyRequests')}
           </NavLink>
         )}
         <NavLink to="/settings/security" className={link}>

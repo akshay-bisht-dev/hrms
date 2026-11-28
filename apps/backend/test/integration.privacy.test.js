@@ -105,6 +105,10 @@ test('access export: machine-readable JSON with the person’s data and no inter
   const r = (await member.call('post', '/privacy/requests/me').send({ type: 'PORTABILITY' }).expect(201))
     .body;
   expect(r.employeeId).toBe(e.id);
+  // Handlers see requests linked to an employee too (regression: the list missed them).
+  expect((await owner.call('get', '/privacy/requests').expect(200)).body.data.map((x) => x.id)).toContain(
+    r.id,
+  );
   // The person can't handle their own request even if they could otherwise.
   await owner.call('post', `/privacy/requests/${r.id}/export`).expect(409); // not started
   await owner.call('post', `/privacy/requests/${r.id}/start`).expect(200);

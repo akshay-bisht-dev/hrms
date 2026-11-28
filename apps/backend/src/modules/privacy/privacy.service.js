@@ -287,10 +287,9 @@ export function createPrivacyService({
       const rows = await db().dataSubjectRequest.findMany({
         where: {
           ...(q.status ? { status: /** @type {any} */ (q.status) } : {}),
-          OR: [
-            { employee: scope },
-            ...(c.permissions.get(PERMISSION) === 'COMPANY' ? [{ employeeId: null }] : []),
-          ],
+          // Company-wide handlers see every request, including ones not linked to an employee record. (Not as
+          // an OR with { employee: {} }: Prisma matches nothing for an empty relation filter inside OR.)
+          ...(c.permissions.get(PERMISSION) === 'COMPANY' ? {} : { employee: scope }),
         },
         include: { employee: true },
         orderBy: { dueAt: 'asc' },

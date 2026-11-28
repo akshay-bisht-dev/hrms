@@ -42,6 +42,9 @@ import { PayrollRunPage } from '@/pages/payroll/PayrollRunPage';
 import { MyPayslipsPage } from '@/pages/payroll/MyPayslipsPage';
 import { PayrollSettingsPage } from '@/pages/settings/PayrollSettingsPage';
 import { BillingPage } from '@/pages/settings/BillingPage';
+import { NotificationsPage, NotificationTemplatesPage } from '@/pages/NotificationsPages';
+import { ReportsPage } from '@/pages/ReportsPage';
+import { MyPrivacyPage, PrivacyRequestsPage } from '@/pages/PrivacyPages';
 import { PlatformConsole } from '@/pages/platform/PlatformPages';
 
 /** Route table. Each sprint adds its module routes under the signed-in shell. */
@@ -97,6 +100,11 @@ export const routes = [
           { path: 'leave/reports', element: <LeaveReportPage /> },
           { path: 'settings/leave', element: <LeaveSettingsPage /> },
           { path: 'settings/billing', element: <BillingPage /> },
+          { path: 'notifications', element: <NotificationsPage /> },
+          { path: 'settings/notifications', element: <NotificationTemplatesPage /> },
+          { path: 'reports', element: <ReportsPage /> },
+          { path: 'me/privacy', element: <MyPrivacyPage /> },
+          { path: 'settings/privacy', element: <PrivacyRequestsPage /> },
           { path: 'payroll', element: <PayrollRunsPage /> },
           { path: 'payroll/runs/:id', element: <PayrollRunPage /> },
           { path: 'payslips', element: <MyPayslipsPage /> },
