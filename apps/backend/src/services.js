@@ -1,5 +1,5 @@
 // @ts-check
-import { cookieSecure, corsOrigins } from './config/env.js';
+import { appUrl, cookieSecure, corsOrigins } from './config/env.js';
 import { createCipher } from './lib/crypto.js';
 import { platformDb } from './lib/db.js';
 import { access } from './middleware/auth.js';
@@ -19,6 +19,8 @@ import { createTasksService } from './modules/tasks/tasks.service.js';
 import { createTimesheetsService } from './modules/timesheets/timesheets.service.js';
 import { createDashboardsService } from './modules/dashboards/dashboards.service.js';
 import { createGovernanceService } from './modules/monitoring/governance.service.js';
+import { createBillingService } from './modules/billing/billing.service.js';
+import { createStripeGateway } from './modules/billing/gateway.js';
 import { createDevicesService, deviceAccess } from './modules/monitoring/devices.service.js';
 import { createScreenshotsService } from './modules/monitoring/screenshots.service.js';
 
@@ -40,6 +42,15 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
   const auth = createAuthService({ env, platformDb, jwt, redis, queues, cipher, logger, breachCheck });
   const files_ = files ?? storage(createS3(env));
   const buckets = { documents: env.S3_BUCKET_DOCUMENTS, reports: env.S3_BUCKET_REPORTS };
+  const billing = createBillingService({
+    gateway: createStripeGateway({
+      secretKey: env.STRIPE_SECRET_KEY,
+      webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+    }),
+    redis,
+    appUrl: appUrl(env),
+    graceDays: env.BILLING_GRACE_DAYS,
+  });
   const employees = createEmployeesService({
     cipher,
     blindIndexKey: blindIndexKeyFrom(env),
@@ -48,6 +59,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     queues,
     redis,
     revokeMember: (userId, tenantId, reason) => auth.revokeUserSessionsInTenant(userId, tenantId, reason),
+    seats: billing,
   });
   const imports = createImportsService({ employees, files: files_, buckets, queues });
   const members = createMembersService({ env, auth, redis, queues, employees });
@@ -66,7 +78,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
   const timesheets = createTimesheetsService({ work, mfaEnforce: env.MFA_ENFORCE_FOR_SENSITIVE ?? true });
   const dashboards = createDashboardsService({ work, tasks, timesheets });
   const mfaEnforce = env.MFA_ENFORCE_FOR_SENSITIVE ?? true;
-  const governance = createGovernanceService();
+  const governance = createGovernanceService({ planHas: (f) => billing.planHas(f) });
   const devices = createDevicesService({ jwt, governance });
   const screenshots = createScreenshotsService({
     governance,
@@ -91,6 +103,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     timesheets,
     dashboards,
     governance,
+    billing,
     devices,
     screenshots,
     files: files_,
@@ -126,6 +139,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
       },
       agentRoutes: { device, governance, work, screenshots },
       screenshotsRoutes: { access: accessControl, screenshots },
+      billingRoutes: { access: accessControl, billing },
     },
   };
 }

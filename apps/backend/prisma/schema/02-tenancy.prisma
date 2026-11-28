@@ -13,6 +13,12 @@ model Tenant {
   planId                String?                @map("plan_id") @db.Char(36)
   trialEndsAt           DateTime?              @map("trial_ends_at") @db.DateTime(3)
   suspendedAt           DateTime?              @map("suspended_at") @db.DateTime(3)
+  /** When the company went PAST_DUE (start of the grace period). */
+  pastDueSince          DateTime?              @map("past_due_since") @db.DateTime(3)
+  /** Why the company is suspended or cancelled, in words the company sees. */
+  statusReason          String?                @map("status_reason") @db.VarChar(200)
+  /** The company's customer at the payment provider (Stripe), created at the first checkout. */
+  billingCustomerId     String?                @unique @map("billing_customer_id") @db.VarChar(120)
   createdAt             DateTime               @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt             DateTime               @updatedAt @map("updated_at") @db.DateTime(3)
   plan                  Plan?                  @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -182,12 +188,15 @@ model Subscription {
   currentPeriodStart     DateTime           @map("current_period_start") @db.DateTime(3)
   currentPeriodEnd       DateTime           @map("current_period_end") @db.DateTime(3)
   cancelAt               DateTime?          @map("cancel_at") @db.DateTime(3)
+  /** Time of the newest provider event applied, so older events that arrive late are ignored. */
+  providerUpdatedAt      DateTime?          @map("provider_updated_at") @db.DateTime(3)
   createdAt              DateTime           @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt              DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
   plan                   Plan               @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   invoices               Invoice[]
 
   @@unique([tenantId, id])
+  @@unique([provider, providerSubscriptionId])
   @@index([tenantId, status])
   @@map("subscriptions")
 }

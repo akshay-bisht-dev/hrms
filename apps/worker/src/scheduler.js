@@ -20,6 +20,8 @@ export const SCHEDULES = [
     name: 'work-session-sweep',
     data: {},
   },
+  // Usage snapshot, seat sync with the payment provider, and the trial / past-due sweep, once a day per company.
+  { queue: QUEUES.BILLING, id: 'billing-daily', every: 24 * 60 * 60_000, name: 'billing-daily', data: {} },
   // Deletes screenshots past their retention (keeping a metadata tombstone) once a day in every company.
   {
     queue: QUEUES.SCREENSHOTS,

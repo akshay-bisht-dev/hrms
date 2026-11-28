@@ -82,8 +82,8 @@ export async function jurisdictionFor(country, ymd) {
   });
 }
 
-/** @param {{ now?: () => Date }} [deps] */
-export function createGovernanceService({ now = () => new Date() } = {}) {
+/** @param {{ now?: () => Date, planHas?: (feature: string) => Promise<boolean> }} [deps] */
+export function createGovernanceService({ now = () => new Date(), planHas } = {}) {
   const active = () =>
     db().monitoringActivation.findFirst({ where: { status: 'ACTIVE' }, orderBy: { version: 'desc' } });
 
@@ -317,6 +317,12 @@ export function createGovernanceService({ now = () => new Date() } = {}) {
       const a = await db().monitoringActivation.findUnique({ where: { id } });
       if (!a) throw new NotFoundError();
       if (a.status !== 'DRAFT') throw new ConflictError('not_draft', 'Only a draft can be completed');
+      if (planHas && !(await planHas('monitoringAddon')))
+        throw new AppError(
+          402,
+          'plan_feature',
+          'Screen monitoring is not included in your plan. Choose a plan with monitoring first.',
+        );
       const problems = [];
       if (!(/** @type {any} */ (a.lawfulBasis)?.ownLegalAdviceConfirmed))
         problems.push({

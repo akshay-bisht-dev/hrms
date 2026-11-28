@@ -205,6 +205,7 @@ export function createEmployeesService(deps) {
      * @param {{ source?: string }} [opts]
      */
     async create(input, opts = {}) {
+      await deps.seats?.assertSeats(1); // the plan's employee limit
       const id = newId();
       const le = await db().legalEntity.findUnique({ where: { id: input.legalEntityId } });
       if (!le || le.deletedAt)

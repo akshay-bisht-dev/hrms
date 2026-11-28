@@ -1,10 +1,27 @@
 // @ts-check
 import { currentContext } from '../lib/context.js';
-import { ForbiddenError, UnauthorizedError } from '../lib/errors.js';
+import { AppError, ForbiddenError, UnauthorizedError } from '../lib/errors.js';
+import { tenantKey } from '../lib/redis.js';
 import { markAccess } from '../lib/route-registry.js';
 import { loadAccess, isSensitivePermission } from '../modules/rbac/access.js';
 
 export const REVOKED_SESSION_KEY = (/** @type {string} */ sid) => `sess:revoked:${sid}`;
+/** Companies in these states can change data; SUSPENDED and CANCELLED can sign in, read, export and pay only. */
+const WRITABLE = new Set(['TRIAL', 'ACTIVE', 'PAST_DUE']);
+/** Still allowed when locked: paying, and managing one's own sign-in. */
+const ALLOWED_WHEN_LOCKED = ['/api/v1/billing/', '/api/v1/auth/'];
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** The company's status, cached for 30 seconds (billing clears the cache when it changes it). */
+async function tenantStatus(/** @type {AuthDeps} */ deps, /** @type {string} */ tid) {
+  const key = tenantKey(tid, 'status');
+  const hit = deps.redis ? await deps.redis.get(key) : null;
+  if (hit) return hit;
+  const t = await deps.platformDb().tenant.findUnique({ where: { id: tid }, select: { status: true } });
+  const status = t?.status ?? 'CANCELLED';
+  if (deps.redis) await deps.redis.set(key, status, 'EX', 30);
+  return status;
+}
 
 /**
  * @typedef {object} AuthDeps
@@ -55,6 +72,20 @@ export function authenticate({ jwt, platformDb, redis }) {
         mfa: claims.mfa === true,
         access,
       });
+      const status = await tenantStatus({ platformDb, redis, jwt, mfaEnforce: false }, tid);
+      /** @type {any} */ (ctx).tenantStatus = status;
+      if (
+        !WRITABLE.has(status) &&
+        !READ_METHODS.has(req.method) &&
+        !ALLOWED_WHEN_LOCKED.some((p) => req.originalUrl.startsWith(p))
+      )
+        throw new AppError(
+          402,
+          'subscription_required',
+          status === 'CANCELLED'
+            ? 'This company’s subscription has ended. You can still view and export data.'
+            : 'This company is suspended until billing is sorted out. You can still view and export data.',
+        );
       next();
     } catch (e) {
       next(e);
