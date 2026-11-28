@@ -11,6 +11,8 @@ import { createFilesProcessor, createImportsProcessor } from './processors/tenan
 import { createWorkSessionsProcessor } from './processors/work-sessions.js';
 import { createScreenshotsProcessor } from './processors/screenshots.js';
 import { createBillingProcessor } from './processors/billing.js';
+import { createReportsProcessor } from './processors/reports.js';
+import { createReportsService } from '@hrms/backend/modules/reports/reports.service.js';
 import { createBillingService } from '@hrms/backend/modules/billing/billing.service.js';
 import { createStripeGateway } from '@hrms/backend/modules/billing/gateway.js';
 import { createGovernanceService } from '@hrms/backend/modules/monitoring/governance.service.js';
@@ -100,6 +102,8 @@ const notifications = createNotificationsService({
   logger,
 });
 setNotifier(notifications.safeSend);
+const reports = createReportsService({ files, bucket: config.S3_BUCKET_REPORTS });
+const reportsQueue = new Queue(QUEUES.REPORTS, { connection, defaultJobOptions: DEFAULT_JOB_OPTIONS });
 const payrollConfig = createPayrollConfigService();
 const payrollRuns = createPayrollRunService({
   config: payrollConfig,
@@ -149,6 +153,11 @@ const workers = [
     { connection, concurrency: config.WORKER_WORK_SESSIONS_CONCURRENCY },
   ),
   new Worker(
+    QUEUES.REPORTS,
+    guarded(createReportsProcessor({ reports, platformDb, queue: reportsQueue, logger })),
+    { connection, concurrency: 2 },
+  ),
+  new Worker(
     QUEUES.BILLING,
     guarded(createBillingProcessor({ billing, platformDb, queue: billingQueue, logger })),
     {
@@ -191,6 +200,7 @@ async function shutdown(signal) {
   await screenshotsQueue.close().catch(() => {});
   await billingQueue.close().catch(() => {});
   await notificationsQueue.close().catch(() => {});
+  await reportsQueue.close().catch(() => {});
   await cacheRedis.quit().catch(() => {});
   await connection.quit().catch(() => {});
   await closeDb().catch(() => {});

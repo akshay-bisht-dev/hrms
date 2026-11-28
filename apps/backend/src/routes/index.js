@@ -28,6 +28,7 @@ import {
   notificationsRouter,
   notificationTemplatesRouter,
 } from '../modules/notifications/notifications.routes.js';
+import { reportsRouter } from '../modules/reports/reports.routes.js';
 
 /**
  * Mounts all /api/v1 module routers. Every route must declare its access ('public', 'authenticated' or a
@@ -54,6 +55,7 @@ import {
  * @param {Parameters<typeof billingRouter>[0]} [services.billingRoutes]
  * @param {Parameters<typeof platformRouter>[0]} [services.platformRoutes]
  * @param {Parameters<typeof notificationsRouter>[0]} [services.notificationsRoutes]
+ * @param {Parameters<typeof reportsRouter>[0]} [services.reportsRoutes]
  * @returns {import('express').Router}
  */
 export function apiRouter(services) {
@@ -160,6 +162,11 @@ export function apiRouter(services) {
     const t = notificationTemplatesRouter(services.notificationsRoutes);
     /** @type {any} */ (t).__mountpath = '/notification-templates';
     router.use('/notification-templates', t);
+  }
+  if (services?.reportsRoutes) {
+    const r = reportsRouter(services.reportsRoutes);
+    /** @type {any} */ (r).__mountpath = '/reports';
+    router.use('/reports', r);
   }
   if (services?.platformRoutes) {
     const r = platformRouter(services.platformRoutes);

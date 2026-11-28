@@ -24,7 +24,8 @@
     "./schemas/platform": "./src/schemas/platform.js",
     "./quantity": "./src/quantity.js",
     "./notifications": "./src/notifications.js",
-    "./schemas/notifications": "./src/schemas/notifications.js"
+    "./schemas/notifications": "./src/schemas/notifications.js",
+    "./schemas/reports": "./src/schemas/reports.js"
   },
   "scripts": {
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"

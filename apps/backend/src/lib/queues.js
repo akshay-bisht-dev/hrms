@@ -32,15 +32,21 @@ export function createQueues(connection) {
     connection,
     defaultJobOptions: { ...DEFAULT_JOB_OPTIONS, attempts: 3 },
   });
+  const reports = new Queue(QUEUES.REPORTS, {
+    connection,
+    defaultJobOptions: { ...DEFAULT_JOB_OPTIONS, attempts: 2 },
+  });
   return {
     notifications,
     files,
     imports,
     workSessions,
     screenshots,
+    reports,
     async close() {
       await Promise.all([
         notifications.close(),
+        reports.close(),
         files.close(),
         imports.close(),
         workSessions.close(),

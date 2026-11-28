@@ -77,6 +77,9 @@ beforeAll(async () => {
       }),
   );
   ids.notification = (await A.call('get', '/notifications').expect(200)).body.data[0].id;
+  ids.reportExport = (
+    await A.call('post', '/reports/exports').send({ report: 'employees', params: {} }).expect(202)
+  ).body.id;
   const emp = await post('/employees', {
     firstName: 'A person',
     legalEntityId: ids.legalEntity,
@@ -338,6 +341,7 @@ function fixtureFor(method, path) {
     [/^\/work\/sessions\/:id$/, { id: ids.workSession }, undefined],
     [/^\/projects\/:id$/, { id: ids.project }, { name: 'Pwned' }],
     [/^\/notifications\/:id\/read$/, { id: ids.notification }, undefined],
+    [/^\/reports\/exports\/:id\/download$/, { id: ids.reportExport }, undefined],
     [
       /^\/monitoring\/activations\/:id(\/(complete|pause|resume))?$/,
       { id: ids.activation },
