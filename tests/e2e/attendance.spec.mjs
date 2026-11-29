@@ -152,7 +152,10 @@ test('HR sets up attendance; an employee clocks in and out and asks for a correc
   // Ravi clocks in at the office and out again; the screen says exactly what is recorded.
   const r = await joinAs(browser, raviEmail, 'Ravi Kumar', company);
   await r.page.getByRole('link', { name: 'My attendance' }).click();
-  await expect(r.page.getByText('Your hours today: 09:00–18:00.')).toBeVisible();
+  // Weekends are rest days under the default shift; either way the screen says so.
+  await expect(
+    r.page.getByText('Your hours today: 09:00–18:00.').or(r.page.getByText('Today is a rest day.')),
+  ).toBeVisible();
   await expect(
     r.page.getByText(
       'When you clock in or out, your company records the time and your IP address. Nothing else is collected.',
@@ -164,7 +167,12 @@ test('HR sets up attendance; an employee clocks in and out and asks for a correc
   await expect(r.page.getByText(/Clocked in since \d\d:\d\d/)).toBeVisible();
   await r.page.getByRole('button', { name: 'Clock out' }).click();
   await expect(r.page.getByText('You are clocked out')).toBeVisible();
-  await expect(r.page.getByRole('row').filter({ hasText: 'In progress' }).first()).toBeVisible();
+  await expect(
+    r.page
+      .getByRole('row')
+      .filter({ hasText: /In progress|Weekend/ })
+      .first(),
+  ).toBeVisible();
 
   // He forgot to clock in two days ago and asks for a correction.
   const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);

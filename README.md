@@ -4,7 +4,7 @@ Multi-tenant HRMS and remote workforce management SaaS for small and medium comp
 **JavaScript only:** React + Vite, Node.js + Express, Prisma + MySQL 8.4, Redis + BullMQ, and later an Electron desktop agent.
 
 - Planning and design: [`docs/`](docs) (Phases 1–5) · Sprint records: [`docs/sprints/`](docs/sprints)
-- Status: **Sprint 12 (Reports, notifications, privacy requests, load testing and restore drill)** complete. Sprint records: [`docs/sprints/`](docs/sprints).
+- Status: **Sprint 13 (Recruitment and careers page)** complete, waiting for approval. Sprint records: [`docs/sprints/`](docs/sprints).
 
 ## Repository layout
 
@@ -228,6 +228,12 @@ See [`docs/runbooks/backup-restore.md`](docs/runbooks/backup-restore.md). Locall
 npm run drill:restore
 ```
 
+## Recruitment and careers page
+
+- Recruiters work under **Recruitment** (needs `recruitment.manage`). Requisitions and offers are approved by someone else with `recruitment.offer.approve`. Turning an accepted offer into an employee also needs `employee.profile.create`.
+- Each company's public careers page is at `/careers/<company-slug>`. Turn it on in **Settings → Careers page**. Candidates answer offers at `/offer/<token>`, from the link in their email.
+- Applying is protected by a honeypot, per-IP rate limits and Cloudflare Turnstile. Locally, leave the `TURNSTILE_*` keys empty and no CAPTCHA is shown. Production refuses to start without them.
+
 ## Production-like stack in Docker
 
 Builds the API, worker and web images, runs migrations and the seed in a one-off container, then serves the SPA and API through Nginx on http://localhost:8080:
@@ -235,6 +241,8 @@ Builds the API, worker and web images, runs migrations and the seed in a one-off
 ```bash
 docker compose --profile app up -d --build
 ```
+
+The web image fills its Content-Security-Policy at start from `STORAGE_ORIGINS`: the space-separated origins of the private buckets (documents, screenshots, resumes). Browsers may upload to them and show images from them, and nothing else. **Set it in every deployment**, or uploads from the browser are blocked.
 
 Behind a TLS-inspecting corporate proxy, pass your proxy's CA certificate as an optional build secret (it is never stored in an image layer):
 

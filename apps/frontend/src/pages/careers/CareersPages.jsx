@@ -207,16 +207,20 @@ export function CareersJob() {
               error={apply.errors.phone}
             />
           </div>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t('careers.resume')}
+          <div className="flex flex-col gap-1 text-sm font-medium">
+            <label htmlFor="resume-file">{t('careers.resume')}</label>
             <input
+              id="resume-file"
               type="file"
               required
+              aria-describedby="resume-hint"
               accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
-            <span className="text-xs font-normal text-text-muted">{t('careers.resumeHint')}</span>
-          </label>
+            <span id="resume-hint" className="text-xs font-normal text-text-muted">
+              {t('careers.resumeHint')}
+            </span>
+          </div>
           <Field
             label={t('careers.coverNote')}
             value={f.coverNote}

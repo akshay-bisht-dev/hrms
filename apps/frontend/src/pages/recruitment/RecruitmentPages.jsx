@@ -199,7 +199,12 @@ export function JobsPage() {
   const { t } = useTranslation();
   const refresh = useRefresh();
   const jobs = useQuery({ queryKey: ['recruitment', 'postings'], queryFn: api.postings });
-  const reqs = useQuery({ queryKey: ['recruitment', 'requisitions'], queryFn: api.requisitions });
+  // Approvals come from someone else, so always fetch the latest list here.
+  const reqs = useQuery({
+    queryKey: ['recruitment', 'requisitions'],
+    queryFn: api.requisitions,
+    refetchOnMount: 'always',
+  });
   const approved = (reqs.data?.data ?? []).filter((r) => r.status === 'APPROVED');
   const [f, setF] = useState({
     requisitionId: '',
@@ -482,7 +487,11 @@ function Application({ a, act, lang }) {
           <SelectField
             label={t('recruitment.moveTo')}
             value={a.stage}
-            onChange={(e) => act.run({ fn: () => api.moveStage(a.id, e.target.value) })}
+            onChange={(e) => {
+              // Read the value now: React resets the controlled select before the request runs.
+              const stage = e.target.value;
+              act.run({ fn: () => api.moveStage(a.id, stage) });
+            }}
           >
             {a.stages.map((s) => (
               <option key={s} value={s}>
@@ -532,9 +541,10 @@ function Application({ a, act, lang }) {
                 </option>
               ))}
             </SelectField>
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              {t('recruitment.panel')}
+            <div className="flex flex-col gap-1 text-sm font-medium">
+              <label htmlFor={`panel-${a.id}`}>{t('recruitment.panel')}</label>
               <select
+                id={`panel-${a.id}`}
                 multiple
                 className="min-h-20 rounded-[var(--radius-control)] border border-border p-1"
                 value={iv.interviewers}
@@ -548,7 +558,7 @@ function Application({ a, act, lang }) {
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
             <Button
               size="sm"
               disabled={!iv.start || !iv.end || !iv.interviewers.length}
