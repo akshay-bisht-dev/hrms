@@ -149,3 +149,16 @@ test('analytics: headcount series, joiners, attrition, departments; reports.view
   const plain = await h.member(owner, ['employee'], 'reportsemp');
   await plain.call('get', '/reports/analytics').expect(403);
 });
+
+test('CSV downloads refuse header injection in their dates (backs the Semgrep suppression)', async () => {
+  const evil = encodeURIComponent('2026-01-01\r\nSet-Cookie: x=1');
+  for (const path of ['/attendance/reports/summary', '/leaves/reports/summary'])
+    await owner.call('get', `${path}?from=${evil}&to=2026-01-31&format=csv`).expect(422);
+  const ok = await owner
+    .call('get', '/attendance/reports/summary?from=2026-01-01&to=2026-01-31&format=csv')
+    .expect(200);
+  expect(ok.headers['content-disposition']).toMatch(
+    /^attachment; filename="attendance-2026-01-01-to-2026-01-31.csv"/,
+  );
+  expect(ok.headers['set-cookie']).toBeUndefined();
+});
