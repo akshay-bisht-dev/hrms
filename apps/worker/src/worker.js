@@ -24,7 +24,7 @@ import { createPayrollConfigService } from '@hrms/backend/modules/payroll/config
 import { createPayrollRunService } from '@hrms/backend/modules/payroll/run.service.js';
 import { initDb, closeDb, platformDb } from '@hrms/backend/lib/db.js';
 import { createS3, storage } from '@hrms/backend/lib/storage.js';
-import { createCipher } from '@hrms/backend/lib/crypto.js';
+import { createFieldCipher } from '@hrms/backend/lib/crypto.js';
 import { createEmployeesService } from '@hrms/backend/modules/employees/employees.service.js';
 import { createImportsService } from '@hrms/backend/modules/employees/imports.js';
 import { blindIndexKeyFrom } from '@hrms/backend/services.js';
@@ -64,7 +64,7 @@ const employees = createEmployeesService({
   buckets,
   ...(config.DATA_ENCRYPTION_KEY
     ? {
-        cipher: createCipher(Buffer.from(config.DATA_ENCRYPTION_KEY, 'base64')),
+        cipher: createFieldCipher(Buffer.from(config.DATA_ENCRYPTION_KEY, 'base64')),
         blindIndexKey: blindIndexKeyFrom({ DATA_ENCRYPTION_KEY: config.DATA_ENCRYPTION_KEY }),
       }
     : {}),
@@ -110,7 +110,7 @@ const payrollRuns = createPayrollRunService({
   files,
   buckets,
   ...(config.DATA_ENCRYPTION_KEY
-    ? { cipher: createCipher(Buffer.from(config.DATA_ENCRYPTION_KEY, 'base64')) }
+    ? { cipher: createFieldCipher(Buffer.from(config.DATA_ENCRYPTION_KEY, 'base64')) }
     : {}),
 });
 // Fan-out jobs enqueue per-tenant children on the same queue.

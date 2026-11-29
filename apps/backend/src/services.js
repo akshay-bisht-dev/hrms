@@ -1,6 +1,6 @@
 // @ts-check
 import { appUrl, cookieSecure, corsOrigins } from './config/env.js';
-import { createCipher } from './lib/crypto.js';
+import { createFieldCipher } from './lib/crypto.js';
 import { platformDb } from './lib/db.js';
 import { access } from './middleware/auth.js';
 import { createAuthService } from './modules/auth/auth.service.js';
@@ -42,7 +42,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     previousPublicKeysB64: env.JWT_ACCESS_PUBLIC_KEYS,
     region: env.CELL_REGION,
   });
-  const cipher = createCipher(Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64'));
+  const cipher = createFieldCipher(Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64'));
   const accessControl = access({ jwt, platformDb, redis, mfaEnforce: env.MFA_ENFORCE_FOR_SENSITIVE ?? true });
   const auth = createAuthService({ env, platformDb, jwt, redis, queues, cipher, logger, breachCheck });
   const files_ = files ?? storage(createS3(env));

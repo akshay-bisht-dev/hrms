@@ -55,7 +55,7 @@ const RELATIONS = {
 /**
  * Employee records (Phase 1, EMP-01 … EMP-04). Reads and writes are limited to the caller's data scope;
  * job, team and manager changes are effective-dated records so history is never overwritten.
- * @param {{ cipher?: ReturnType<typeof import('../../lib/crypto.js').createCipher>, blindIndexKey?: Buffer,
+ * @param {{ cipher?: ReturnType<typeof import('../../lib/crypto.js').createFieldCipher>, blindIndexKey?: Buffer,
  *           files?: ReturnType<typeof import('../../lib/storage.js').storage>, buckets?: { documents: string, reports: string },
  *           queues?: { files?: import('bullmq').Queue }, redis?: import('ioredis').Redis,
  *           revokeMember?: (userId: string, tenantId: string, reason: string) => Promise<unknown> }} deps

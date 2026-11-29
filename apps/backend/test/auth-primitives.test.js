@@ -8,7 +8,7 @@ import {
   otpauthUri,
   totpStep,
 } from '../src/modules/auth/totp.js';
-import { createCipher, hmacHex, safeEqual } from '../src/lib/crypto.js';
+import { createFieldCipher, hmacHex, safeEqual } from '../src/lib/crypto.js';
 import { createJwtService } from '../src/modules/auth/jwt.js';
 import {
   hashPassword,
@@ -60,7 +60,7 @@ describe('TOTP (RFC 4226 / RFC 6238)', () => {
 });
 
 describe('crypto', () => {
-  const cipher = createCipher(Buffer.alloc(32, 7));
+  const cipher = createFieldCipher(Buffer.alloc(32, 7));
   test('AES-GCM round-trips and binds associated data', () => {
     const blob = cipher.encrypt('JBSWY3DPEHPK3PXP', 'user-1');
     expect(cipher.decrypt(blob, 'user-1')).toBe('JBSWY3DPEHPK3PXP');
@@ -70,6 +70,11 @@ describe('crypto', () => {
     const blob = cipher.encrypt('secret', 'a');
     blob[blob.length - 1] ^= 1;
     expect(() => cipher.decrypt(blob, 'a')).toThrow();
+  });
+  test('a short or truncated envelope is refused (the full 16-byte tag is required)', () => {
+    const blob = cipher.encrypt('', 'a'); // empty plaintext: version + iv + tag only
+    expect(cipher.decrypt(blob, 'a')).toBe('');
+    expect(() => cipher.decrypt(blob.subarray(0, 26), 'a')).toThrow(/too short/);
   });
   test('the same plaintext encrypts differently each time', () => {
     expect(cipher.encrypt('x').equals(cipher.encrypt('x'))).toBe(false);

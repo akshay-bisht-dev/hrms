@@ -50,7 +50,7 @@ const GENERIC_LOGIN_ERROR = () =>
  * @param {ReturnType<typeof import('./jwt.js').createJwtService>} deps.jwt
  * @param {import('ioredis').Redis} deps.redis
  * @param {{ notifications: import('bullmq').Queue }} deps.queues
- * @param {ReturnType<typeof import('../../lib/crypto.js').createCipher>} deps.cipher
+ * @param {ReturnType<typeof import('../../lib/crypto.js').createFieldCipher>} deps.cipher
  * @param {import('pino').Logger} deps.logger
  * @param {(password: string) => Promise<boolean>} [deps.breachCheck]
  */

@@ -1,5 +1,6 @@
 // @ts-check
 import { Router } from 'express';
+import { attachmentDisposition } from '../../lib/storage.js';
 import { stringify } from 'csv-stringify/sync';
 import {
   AttendancePolicyBody,
@@ -269,7 +270,9 @@ export function attendanceRouter({ access, attendance }) {
     res
       .set({
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="attendance-${q.from}-to-${q.to}.csv"`,
+        // from/to are validated as YYYY-MM-DD dates; the helper also strips control characters.
+        // nosemgrep: ajinabraham.njsscan.headers.header_injection.generic_header_injection
+        'Content-Disposition': attachmentDisposition(`attendance-${q.from}-to-${q.to}.csv`),
         'Cache-Control': 'no-store',
       })
       .send(stringify([header, ...rows.map((cells) => cells.map(safeCsvCell))]));

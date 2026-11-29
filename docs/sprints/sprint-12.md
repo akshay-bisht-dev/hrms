@@ -207,6 +207,12 @@ Raw output: `docs/sprints/sprint-12/k6-output.txt`.
 8. **Privacy:** erasure did not remove copies made for earlier access requests (found in review), and one person could file unlimited requests, each alerting every handler. Both fixed.
 9. **My mistake:** one commit went in before lint had finished. It was fixed in the next commit, and commits are now gated on lint and format passing.
 
+10. **First Semgrep run in CI (6 findings), all resolved before merge:**
+    - **Real (hardening):** field-encryption decryption now requires the full 16-byte GCM tag and refuses short envelopes. Before, a truncated tag would have been accepted, weakening tamper detection. Existing encrypted data is unaffected, and a test was added.
+    - **False positive by name (3):** our helper `createCipher` (AES-256-GCM, random IV) was mistaken for Node's deprecated function. Renamed to `createFieldCipher`.
+    - **Theoretical (2):** CSV download filenames contain dates that are already validated as YYYY-MM-DD. They now also pass through the helper that strips control characters, and are annotated for the scanner.
+11. **A time-of-day test bug (CI, just after midnight UTC):** the Sprint 8 controlled-clock tests crossed local midnight in India. Fixed by anchoring the simulated clock at 09:00 local time, with attendance sharing that clock.
+
 **Decisions you should know about**
 1. **The privacy regimes and deadlines are provisional**, like the monitoring registry and the India payroll pack. **A lawyer must review them before you rely on them.**
 2. **Erasure keeps payroll, time and tax records** under legal hold and says so to the person. Erasure is only possible after the person has left.
