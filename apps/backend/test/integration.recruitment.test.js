@@ -272,6 +272,11 @@ test('a fake resume (not a PDF) is rejected and deleted by the check', async () 
 
 let interviewId;
 test('pipeline and interviews: panel members only; feedback is blind until you give yours', async () => {
+  // Recruiters cannot read employee records, but can pick a panel by name.
+  expect((await recruiter.call('get', '/employees').expect(200)).body.data).toEqual([]);
+  const options = (await recruiter.call('get', '/recruitment/interviewer-options').expect(200)).body.data;
+  expect(options.length).toBeGreaterThan(0);
+  for (const o of options) expect(Object.keys(o).sort()).toEqual(['id', 'name']);
   const board = (await recruiter.call('get', `/recruitment/postings/${posting.id}/board`).expect(200)).body;
   expect(board.stages[0]).toMatchObject({
     name: 'Applied',
@@ -383,11 +388,13 @@ test('offers: at the Offer stage, approved by someone else, answered through the
     type: 'recruitment.offer_responded',
     title: 'An offer for Backend engineer was accepted',
   });
+  // A recruiter has no right to create employee records, so hiring is for HR.
+  await recruiter.call('post', `/recruitment/offers/${offerId}/hire`).send({ legalEntityId }).expect(403);
   const hired = (
-    await recruiter.call('post', `/recruitment/offers/${offerId}/hire`).send({ legalEntityId }).expect(201)
+    await owner.call('post', `/recruitment/offers/${offerId}/hire`).send({ legalEntityId }).expect(201)
   ).body;
   expect(hired.employeeCode).toMatch(/^E\d{5}$/);
-  await recruiter.call('post', `/recruitment/offers/${offerId}/hire`).send({ legalEntityId }).expect(409);
+  await owner.call('post', `/recruitment/offers/${offerId}/hire`).send({ legalEntityId }).expect(409);
   const emp = (await owner.call('get', `/employees/${hired.employeeId}`).expect(200)).body;
   expect(emp).toMatchObject({
     firstName: 'Priya',

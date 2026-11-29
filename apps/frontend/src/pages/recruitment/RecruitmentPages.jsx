@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useParams } from 'react-router';
 import { recruitmentApi as api } from '@/services/recruitment';
-import { employeesApi, fullName, openSignedUrl } from '@/services/employees';
+import { openSignedUrl } from '@/services/employees';
 import { orgApi } from '@/services/org';
 import { money } from '@/services/billing';
 import { FormMessages, useFormAction } from '@/hooks/useFormAction';
@@ -465,10 +465,7 @@ function Application({ a, act, lang }) {
   const [reason, setReason] = useState('');
   const [iv, setIv] = useState({ start: '', end: '', mode: 'VIDEO', interviewers: [] });
   const [offer, setOffer] = useState({ currency: 'INR', annualCtc: '', joiningDate: '', expiresOn: '' });
-  const people = useQuery({
-    queryKey: ['employees', 'pick'],
-    queryFn: () => employeesApi.list({ limit: 200, status: 'ACTIVE' }),
-  });
+  const people = useQuery({ queryKey: ['recruitment', 'interviewers'], queryFn: api.interviewerOptions });
   const active = a.status === 'ACTIVE';
   return (
     <section className={`${card} flex flex-col gap-3 p-5`} aria-label={a.posting}>
@@ -547,7 +544,7 @@ function Application({ a, act, lang }) {
               >
                 {(people.data?.data ?? []).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {fullName(p)}
+                    {p.name}
                   </option>
                 ))}
               </select>
@@ -858,7 +855,7 @@ export function OffersPage() {
                     {t('recruitment.letter')}
                   </Button>
                 )}
-                {o.status === 'ACCEPTED' && !o.employeeId && (
+                {o.status === 'ACCEPTED' && !o.employeeId && can('employee.profile.create') && (
                   <Button size="sm" disabled={!les.data} onClick={() => hire.run({ id: o.id })}>
                     {t('recruitment.hire')}
                   </Button>

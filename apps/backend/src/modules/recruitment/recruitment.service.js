@@ -763,6 +763,19 @@ export function createRecruitmentService({
             : [],
       };
     },
+    /** Names only, so a recruiter can pick a panel without reading employee records. */
+    async interviewerOptions() {
+      const rows = await db().employee.findMany({
+        where: { status: { not: 'EXITED' }, deletedAt: null },
+        select: { id: true, firstName: true, lastName: true, preferredName: true },
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+        take: 1000,
+      });
+      return rows.map((e) => ({
+        id: e.id,
+        name: fullName({ ...e, firstName: e.preferredName || e.firstName }),
+      }));
+    },
     /** Interviews the caller is on (or all upcoming, for recruiters). */
     async interviews() {
       const me = ctx().employeeId;

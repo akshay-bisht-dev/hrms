@@ -21,6 +21,7 @@ export const recruitmentApi = {
   moveStage: (id, stage, note) => post(`${R}/applications/${id}/stage`, { stage, ...(note ? { note } : {}) }),
   reject: (id, reason) => post(`${R}/applications/${id}/reject`, { reason }),
   note: (id, note) => post(`${R}/applications/${id}/notes`, { note }),
+  interviewerOptions: () => apiFetch(`${R}/interviewer-options`),
   interviews: () => apiFetch(`${R}/interviews`),
   interview: (id) => apiFetch(`${R}/interviews/${id}`),
   scheduleInterview: (b) => post(`${R}/interviews`, b),

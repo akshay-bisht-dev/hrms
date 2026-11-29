@@ -92,7 +92,13 @@ r('post', '/offers/{id}/decision', 'Approve or send back (never your own)', with
 r('post', '/offers/{id}/send', 'Make the letter and email the candidate a link to answer', byId);
 r('post', '/offers/{id}/withdraw', 'Withdraw an offer', withBody(WithdrawBody));
 r('post', '/offers/{id}/letter-url', 'A 60-second link to the letter', byId);
-r('post', '/offers/{id}/hire', 'Create the employee record from an accepted offer', withBody(HireBody));
+r(
+  'post',
+  '/offers/{id}/hire',
+  'Create the employee record from an accepted offer (also needs employee.profile.create)',
+  withBody(HireBody),
+);
+r('get', '/interviewer-options', 'People who can sit on an interview panel (names only)');
 
 const SlugParams = z.object({ slug: z.string().regex(/^[a-z0-9-]{1,63}$/) }).strict();
 const JobParams = SlugParams.extend({ jobSlug: z.string().regex(/^[a-z0-9-]{1,120}$/) }).strict();
@@ -180,6 +186,9 @@ export function recruitmentRouter({ access, recruitment: s }) {
     res.json(await s.addNote(req.params.id, req.body)),
   );
   // Interviewers need no recruitment permission: they see only interviews they are on.
+  r.get('/interviewer-options', manage, async (_req, res) =>
+    res.json({ data: await s.interviewerOptions() }),
+  );
   r.get('/interviews', signedIn, async (_req, res) => res.json({ data: await s.interviews() }));
   r.post('/interviews', manage, validate({ body: InterviewBody }), async (req, res) =>
     res.status(201).json(await s.scheduleInterview(req.body)),
@@ -207,8 +216,13 @@ export function recruitmentRouter({ access, recruitment: s }) {
   r.post('/offers/:id/letter-url', manage, id, async (req, res) =>
     res.set('Cache-Control', 'no-store').json(await s.letterUrl(req.params.id)),
   );
-  r.post('/offers/:id/hire', manage, body(HireBody), async (req, res) =>
-    res.status(201).json(await s.hire(req.params.id, req.body)),
+  // Hiring creates an employee record, so it also needs the right to create employees.
+  r.post(
+    '/offers/:id/hire',
+    manage,
+    access.permission('employee.profile.create'),
+    body(HireBody),
+    async (req, res) => res.status(201).json(await s.hire(req.params.id, req.body)),
   );
   return r;
 }
