@@ -204,7 +204,7 @@ test('HR sets up attendance; an employee clocks in and out and asks for a correc
   await shot(r.page, 's5-my-attendance');
 
   // HR: the report shows the corrected day and downloads as CSV.
-  await page.getByRole('link', { name: 'Reports' }).click();
+  await page.getByRole('link', { name: 'Reports', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Attendance report' })).toBeVisible();
   await page.getByLabel('From', { exact: true }).fill(twoDaysAgo);
   const raviRow = page.getByRole('row').filter({ hasText: 'Ravi Kumar' });

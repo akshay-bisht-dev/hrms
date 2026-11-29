@@ -24,6 +24,12 @@ import {
 } from '../modules/monitoring/monitoring.routes.js';
 import { billingRouter } from '../modules/billing/billing.routes.js';
 import { platformRouter } from '../modules/platform/platform.routes.js';
+import {
+  notificationsRouter,
+  notificationTemplatesRouter,
+} from '../modules/notifications/notifications.routes.js';
+import { reportsRouter } from '../modules/reports/reports.routes.js';
+import { privacyRouter } from '../modules/privacy/privacy.routes.js';
 
 /**
  * Mounts all /api/v1 module routers. Every route must declare its access ('public', 'authenticated' or a
@@ -49,6 +55,9 @@ import { platformRouter } from '../modules/platform/platform.routes.js';
  * @param {Parameters<typeof screenshotsRouter>[0]} [services.screenshotsRoutes]
  * @param {Parameters<typeof billingRouter>[0]} [services.billingRoutes]
  * @param {Parameters<typeof platformRouter>[0]} [services.platformRoutes]
+ * @param {Parameters<typeof notificationsRouter>[0]} [services.notificationsRoutes]
+ * @param {Parameters<typeof reportsRouter>[0]} [services.reportsRoutes]
+ * @param {Parameters<typeof privacyRouter>[0]} [services.privacyRoutes]
  * @returns {import('express').Router}
  */
 export function apiRouter(services) {
@@ -147,6 +156,24 @@ export function apiRouter(services) {
     const r = billingRouter(services.billingRoutes);
     /** @type {any} */ (r).__mountpath = '/billing';
     router.use('/billing', r);
+  }
+  if (services?.notificationsRoutes) {
+    const n = notificationsRouter(services.notificationsRoutes);
+    /** @type {any} */ (n).__mountpath = '/notifications';
+    router.use('/notifications', n);
+    const t = notificationTemplatesRouter(services.notificationsRoutes);
+    /** @type {any} */ (t).__mountpath = '/notification-templates';
+    router.use('/notification-templates', t);
+  }
+  if (services?.reportsRoutes) {
+    const r = reportsRouter(services.reportsRoutes);
+    /** @type {any} */ (r).__mountpath = '/reports';
+    router.use('/reports', r);
+  }
+  if (services?.privacyRoutes) {
+    const r = privacyRouter(services.privacyRoutes);
+    /** @type {any} */ (r).__mountpath = '/privacy';
+    router.use('/privacy', r);
   }
   if (services?.platformRoutes) {
     const r = platformRouter(services.platformRoutes);

@@ -8,6 +8,7 @@ import { db } from '../../lib/db.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../lib/errors.js';
 import { addDays, dateToYmd, daysBetween, localYmd, ymdToDate } from '../../lib/time.js';
 import { anyOf, employeeScope } from '../employees/scope.js';
+import { notify } from '../../lib/notify.js';
 import {
   accrualsDue,
   capCredit,
@@ -545,6 +546,16 @@ export function createLeaveService({ attendance, queues, now = () => new Date() 
           },
         });
       });
+      await notify({
+        type: 'leave.requested',
+        toEmployees: [emp.managerId],
+        params: {
+          employee: [emp.firstName, emp.lastName].filter(Boolean).join(' '),
+          leaveType: e.leaveType.name,
+          from: input.fromDate,
+          to: input.toDate,
+        },
+      });
       return service.get(id);
     },
 
@@ -694,6 +705,17 @@ export function createLeaveService({ attendance, queues, now = () => new Date() 
           changes: { step: current.stepNo, final: finalStatus, comment: input.comment ?? null },
         });
       });
+      if (finalStatus)
+        await notify({
+          type: 'leave.decided',
+          toEmployees: [r.employeeId],
+          params: {
+            decision: finalStatus.toLowerCase(),
+            leaveType: r.leaveType.name,
+            from: /** @type {string} */ (dateToYmd(r.fromDate)),
+            to: /** @type {string} */ (dateToYmd(r.toDate)),
+          },
+        });
       if (finalStatus === 'APPROVED')
         await refreshAttendance(
           r.employeeId,

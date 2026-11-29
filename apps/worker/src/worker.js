@@ -11,6 +11,8 @@ import { createFilesProcessor, createImportsProcessor } from './processors/tenan
 import { createWorkSessionsProcessor } from './processors/work-sessions.js';
 import { createScreenshotsProcessor } from './processors/screenshots.js';
 import { createBillingProcessor } from './processors/billing.js';
+import { createReportsProcessor } from './processors/reports.js';
+import { createReportsService } from '@hrms/backend/modules/reports/reports.service.js';
 import { createBillingService } from '@hrms/backend/modules/billing/billing.service.js';
 import { createStripeGateway } from '@hrms/backend/modules/billing/gateway.js';
 import { createGovernanceService } from '@hrms/backend/modules/monitoring/governance.service.js';
@@ -22,10 +24,12 @@ import { createPayrollConfigService } from '@hrms/backend/modules/payroll/config
 import { createPayrollRunService } from '@hrms/backend/modules/payroll/run.service.js';
 import { initDb, closeDb, platformDb } from '@hrms/backend/lib/db.js';
 import { createS3, storage } from '@hrms/backend/lib/storage.js';
-import { createCipher } from '@hrms/backend/lib/crypto.js';
+import { createFieldCipher } from '@hrms/backend/lib/crypto.js';
 import { createEmployeesService } from '@hrms/backend/modules/employees/employees.service.js';
 import { createImportsService } from '@hrms/backend/modules/employees/imports.js';
 import { blindIndexKeyFrom } from '@hrms/backend/services.js';
+import { createNotificationsService } from '@hrms/backend/modules/notifications/notifications.service.js';
+import { setNotifier } from '@hrms/backend/lib/notify.js';
 
 const config = loadWorkerConfig(process.env);
 const logger = createLogger({ level: config.LOG_LEVEL, name: 'hrms-worker' });
@@ -60,7 +64,7 @@ const employees = createEmployeesService({
   buckets,
   ...(config.DATA_ENCRYPTION_KEY
     ? {
-        cipher: createCipher(Buffer.from(config.DATA_ENCRYPTION_KEY, 'base64')),
+        cipher: createFieldCipher(Buffer.from(config.DATA_ENCRYPTION_KEY, 'base64')),
         blindIndexKey: blindIndexKeyFrom({ DATA_ENCRYPTION_KEY: config.DATA_ENCRYPTION_KEY }),
       }
     : {}),
@@ -87,13 +91,26 @@ const billing = createBillingService({
   graceDays: config.BILLING_GRACE_DAYS,
 });
 const billingQueue = new Queue(QUEUES.BILLING, { connection, defaultJobOptions: DEFAULT_JOB_OPTIONS });
+// Jobs that tell people something (payslips ready, exports ready) use the same notifications as the API.
+const notificationsQueue = new Queue(QUEUES.NOTIFICATIONS, {
+  connection,
+  defaultJobOptions: DEFAULT_JOB_OPTIONS,
+});
+const notifications = createNotificationsService({
+  queues: { notifications: notificationsQueue },
+  appUrl: config.APP_URL.replace(/\/+$/, ''),
+  logger,
+});
+setNotifier(notifications.safeSend);
+const reports = createReportsService({ files, bucket: config.S3_BUCKET_REPORTS });
+const reportsQueue = new Queue(QUEUES.REPORTS, { connection, defaultJobOptions: DEFAULT_JOB_OPTIONS });
 const payrollConfig = createPayrollConfigService();
 const payrollRuns = createPayrollRunService({
   config: payrollConfig,
   files,
   buckets,
   ...(config.DATA_ENCRYPTION_KEY
-    ? { cipher: createCipher(Buffer.from(config.DATA_ENCRYPTION_KEY, 'base64')) }
+    ? { cipher: createFieldCipher(Buffer.from(config.DATA_ENCRYPTION_KEY, 'base64')) }
     : {}),
 });
 // Fan-out jobs enqueue per-tenant children on the same queue.
@@ -134,6 +151,11 @@ const workers = [
       }),
     ),
     { connection, concurrency: config.WORKER_WORK_SESSIONS_CONCURRENCY },
+  ),
+  new Worker(
+    QUEUES.REPORTS,
+    guarded(createReportsProcessor({ reports, platformDb, queue: reportsQueue, logger })),
+    { connection, concurrency: 2 },
   ),
   new Worker(
     QUEUES.BILLING,
@@ -177,6 +199,8 @@ async function shutdown(signal) {
   await workSessionsQueue.close().catch(() => {});
   await screenshotsQueue.close().catch(() => {});
   await billingQueue.close().catch(() => {});
+  await notificationsQueue.close().catch(() => {});
+  await reportsQueue.close().catch(() => {});
   await cacheRedis.quit().catch(() => {});
   await connection.quit().catch(() => {});
   await closeDb().catch(() => {});

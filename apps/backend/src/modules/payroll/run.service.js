@@ -10,6 +10,7 @@ import { dateToYmd, eachDay, ymdToDate } from '../../lib/time.js';
 import { employeeScope } from '../employees/scope.js';
 import { engineComponents, fiscalYearOf, monthsRemainingInYear } from './config.service.js';
 import { buildPayslipPdf } from './payslip-pdf.js';
+import { notify } from '../../lib/notify.js';
 
 const ctx = () => /** @type {any} */ (currentContext());
 const str = (/** @type {any} */ d) => (d === null || d === undefined ? null : String(d));
@@ -1008,6 +1009,12 @@ export function createPayrollRunService({ config, cipher, files, buckets, queues
         });
         created++;
       }
+      if (created)
+        await notify({
+          type: 'payroll.payslip_ready',
+          toEmployees: rows.map((r) => r.employeeId),
+          params: { period: `${MONTHS[Number(start.slice(5, 7)) - 1]} ${start.slice(0, 4)}` },
+        });
       return { created };
     },
 

@@ -1,6 +1,6 @@
 // @ts-check
 import { appUrl, cookieSecure, corsOrigins } from './config/env.js';
-import { createCipher } from './lib/crypto.js';
+import { createFieldCipher } from './lib/crypto.js';
 import { platformDb } from './lib/db.js';
 import { access } from './middleware/auth.js';
 import { createAuthService } from './modules/auth/auth.service.js';
@@ -21,6 +21,10 @@ import { createDashboardsService } from './modules/dashboards/dashboards.service
 import { createGovernanceService } from './modules/monitoring/governance.service.js';
 import { createBillingService } from './modules/billing/billing.service.js';
 import { createStripeGateway } from './modules/billing/gateway.js';
+import { createNotificationsService } from './modules/notifications/notifications.service.js';
+import { setNotifier } from './lib/notify.js';
+import { createReportsService } from './modules/reports/reports.service.js';
+import { createPrivacyService } from './modules/privacy/privacy.service.js';
 import { createPlatformService, platformAccess } from './modules/platform/platform.service.js';
 import { createDevicesService, deviceAccess } from './modules/monitoring/devices.service.js';
 import { createScreenshotsService } from './modules/monitoring/screenshots.service.js';
@@ -29,7 +33,7 @@ import { createScreenshotsService } from './modules/monitoring/screenshots.servi
  * Builds module services from infrastructure clients. Shared by server.js and the integration tests,
  * so tests exercise exactly the production wiring.
  * @param {{ env: Readonly<import('./config/env.js').Env>, logger: import('pino').Logger, redis: import('ioredis').Redis,
- *           queues: { notifications: import('bullmq').Queue, files?: import('bullmq').Queue, imports?: import('bullmq').Queue, workSessions?: import('bullmq').Queue, screenshots?: import('bullmq').Queue },
+ *           queues: { notifications: import('bullmq').Queue, files?: import('bullmq').Queue, imports?: import('bullmq').Queue, workSessions?: import('bullmq').Queue, screenshots?: import('bullmq').Queue, reports?: import('bullmq').Queue },
  *           breachCheck?: (pw: string) => Promise<boolean>, files?: ReturnType<typeof storage> }} infra
  */
 export function buildServices({ env, logger, redis, queues, breachCheck, files }) {
@@ -38,11 +42,14 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     previousPublicKeysB64: env.JWT_ACCESS_PUBLIC_KEYS,
     region: env.CELL_REGION,
   });
-  const cipher = createCipher(Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64'));
+  const cipher = createFieldCipher(Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64'));
   const accessControl = access({ jwt, platformDb, redis, mfaEnforce: env.MFA_ENFORCE_FOR_SENSITIVE ?? true });
   const auth = createAuthService({ env, platformDb, jwt, redis, queues, cipher, logger, breachCheck });
   const files_ = files ?? storage(createS3(env));
   const buckets = { documents: env.S3_BUCKET_DOCUMENTS, reports: env.S3_BUCKET_REPORTS };
+  const notifications = createNotificationsService({ queues, appUrl: appUrl(env), logger });
+  setNotifier(notifications.safeSend);
+  const reports = createReportsService({ queues, files: files_, bucket: buckets.reports });
   const billing = createBillingService({
     gateway: createStripeGateway({
       secretKey: env.STRIPE_SECRET_KEY,
@@ -74,7 +81,7 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     buckets,
     queues,
   });
-  const work = createWorkService({ attendance, mfaEnforce: env.MFA_ENFORCE_FOR_SENSITIVE ?? true });
+  const work = createWorkService({ attendance, mfaEnforce: env.MFA_ENFORCE_FOR_SENSITIVE ?? true, redis });
   const tasks = createTasksService();
   const timesheets = createTimesheetsService({ work, mfaEnforce: env.MFA_ENFORCE_FOR_SENSITIVE ?? true });
   const dashboards = createDashboardsService({ work, tasks, timesheets });
@@ -87,6 +94,13 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     bucket: env.S3_BUCKET_SCREENSHOTS,
     queues: { screenshots: queues.screenshots },
     mfaEnforce,
+  });
+  const privacy = createPrivacyService({
+    files: files_,
+    bucket: buckets.reports,
+    documentsBucket: buckets.documents,
+    screenshots,
+    redis,
   });
   const device = deviceAccess({ jwt });
   const agentVersions = {
@@ -112,6 +126,9 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     dashboards,
     governance,
     billing,
+    notifications,
+    reports,
+    privacy,
     platform,
     devices,
     screenshots,
@@ -150,6 +167,9 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
       agentRoutes: { device, governance, work, screenshots, agentVersions },
       screenshotsRoutes: { access: accessControl, screenshots },
       billingRoutes: { access: accessControl, billing },
+      notificationsRoutes: { access: accessControl, notifications },
+      reportsRoutes: { access: accessControl, reports },
+      privacyRoutes: { access: accessControl, privacy },
       platformRoutes: {
         access: accessControl,
         platform,

@@ -22,7 +22,12 @@
     "./schemas/monitoring": "./src/schemas/monitoring.js",
     "./schemas/billing": "./src/schemas/billing.js",
     "./schemas/platform": "./src/schemas/platform.js",
-    "./quantity": "./src/quantity.js"
+    "./quantity": "./src/quantity.js",
+    "./notifications": "./src/notifications.js",
+    "./schemas/notifications": "./src/schemas/notifications.js",
+    "./schemas/reports": "./src/schemas/reports.js",
+    "./privacy": "./src/privacy.js",
+    "./schemas/privacy": "./src/schemas/privacy.js"
   },
   "scripts": {
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"

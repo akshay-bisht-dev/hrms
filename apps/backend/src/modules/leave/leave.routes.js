@@ -1,5 +1,6 @@
 // @ts-check
 import { Router } from 'express';
+import { attachmentDisposition } from '../../lib/storage.js';
 import { stringify } from 'csv-stringify/sync';
 import { z } from 'zod';
 import {
@@ -195,6 +196,9 @@ export function leaveRouter({ access, leave }) {
   );
 
   r.get('/reports/summary', view, validate({ query: LeaveReportQuery }), async (req, res) => {
+    // The only request values that reach a header are from/to, validated as YYYY-MM-DD by the query schema,
+    // and the filename also passes through attachmentDisposition (strips control characters).
+    // nosemgrep: ajinabraham.njsscan.headers.header_injection.generic_header_injection
     const q = /** @type {any} */ (req.query);
     const out = await leave.summary(q);
     if (q.format !== 'csv') return res.json(out);
@@ -216,7 +220,8 @@ export function leaveRouter({ access, leave }) {
     res
       .set({
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="leave-${q.from}-to-${q.to}.csv"`,
+        // from/to are validated as YYYY-MM-DD dates; the helper also strips control characters.
+        'Content-Disposition': attachmentDisposition(`leave-${q.from}-to-${q.to}.csv`),
         'Cache-Control': 'no-store',
       })
       .send(stringify([header, ...rows.map((cells) => cells.map(safeCsvCell))]));

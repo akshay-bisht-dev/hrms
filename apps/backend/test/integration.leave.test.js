@@ -176,6 +176,10 @@ describe('requests', () => {
       }).expect(201)
     ).body;
     expect(annualReq).toMatchObject({ status: 'PENDING', quantity: '5.00', currentStep: 1, canCancel: true });
+    // The manager hears about it in the app (and by email: a title and a link, no details).
+    const inbox = (await manager.call('get', '/notifications?unread=true').expect(200)).body.data;
+    expect(inbox[0]).toMatchObject({ type: 'leave.requested', link: '/attendance/approvals' });
+    expect(inbox[0].body).toMatch(/2026-12-21 to 2026-12-28/);
     expect(await balanceOf(worker, 'ANNUAL')).toMatchObject({
       balance: '18.33',
       pending: '5.00',
@@ -224,6 +228,10 @@ describe('requests', () => {
       .call('post', `/leaves/requests/${annualReq.id}/decision`)
       .send({ decision: 'APPROVED' })
       .expect(409);
+    const mine = (await worker.call('get', '/notifications').expect(200)).body.data;
+    expect(mine[0]).toMatchObject({ type: 'leave.decided', title: 'Your leave was approved' });
+    // The comment ("Enjoy") is not repeated in the notification.
+    expect(JSON.stringify(mine[0])).not.toContain('Enjoy');
     expect(await balanceOf(worker, 'ANNUAL')).toMatchObject({
       balance: '13.33',
       pending: '0.00',

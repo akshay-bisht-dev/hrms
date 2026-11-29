@@ -325,6 +325,25 @@ model DataSubjectRequest {
   dueAt          DateTime  @map("due_at") @db.DateTime(3)
   closedAt       DateTime? @map("closed_at") @db.DateTime(3)
   notes          String?   @db.Text
+  /**
+   * What the person asks for, in their words.
+   */
+  details        String?   @db.Text
+  /**
+   * The signed-in person who made the request (null when HR recorded it for someone else).
+   */
+  subjectUserId  String?   @map("subject_user_id") @db.Char(36)
+  createdBy      String?   @map("created_by") @db.Char(36)
+  handledBy      String?   @map("handled_by") @db.Char(36)
+  /**
+   * How it ended: fulfilled, partially fulfilled (legal holds), or refused with a reason.
+   */
+  outcome        String?   @db.VarChar(40)
+  decisionNote   String?   @map("decision_note") @db.Text
+  /**
+   * For access and portability: the export holding the person's data.
+   */
+  exportId       String?   @map("export_id") @db.Char(36)
   createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
   employee       Employee? @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)

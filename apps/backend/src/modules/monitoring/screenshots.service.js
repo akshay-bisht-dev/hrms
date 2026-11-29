@@ -21,6 +21,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import { keys } from '../../lib/storage.js';
 import { addDays, localYmd, zonedTime } from '../../lib/time.js';
 import { employeeScope } from '../employees/scope.js';
+import { notify } from '../../lib/notify.js';
 
 const ctx = () => /** @type {any} */ (currentContext());
 const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
@@ -125,6 +126,18 @@ export function createScreenshotsService({
   }
 
   const service = {
+    /**
+     * Privacy erasure: deletes every stored image of a person (metadata tombstones stay, as for retention).
+     * @param {string} employeeId @param {string} reason
+     */
+    async eraseAllFor(employeeId, reason) {
+      const rows = await db().screenshotRecord.findMany({
+        where: { employeeId, status: { not: 'DELETED' } },
+      });
+      for (const r of rows) await erase(db(), r, reason);
+      return rows.length;
+    },
+
     // ── Agent side (device token) ──
 
     /** @param {any} b SlotBody */
@@ -507,6 +520,11 @@ export function createScreenshotsService({
         entityType: 'ScreenshotDispute',
         entityId: id,
         changes: { outcome: b.outcome },
+      });
+      await notify({
+        type: 'screenshot.dispute_resolved',
+        toEmployees: [d.employeeId],
+        params: { outcome: b.outcome.toLowerCase().replaceAll('_', ' ') },
       });
       return { id, status: b.outcome };
     },

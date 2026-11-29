@@ -18,6 +18,7 @@ import {
 import { toCenti } from '@hrms/shared/quantity';
 import { anyOf, employeeScope } from '../employees/scope.js';
 import { DEFAULT_POLICY, MAX_SESSION_HOURS, computeDay, resolvePlan } from './engine.js';
+import { notify } from '../../lib/notify.js';
 
 const ctx = () => /** @type {any} */ (currentContext());
 const activeKey = (/** @type {string} */ employeeId) => ({
@@ -829,6 +830,14 @@ export function createAttendanceService({ queues, now = () => new Date() } = {})
         const emp = await loadEmployee(r.employeeId);
         await recomputeFrom(emp, /** @type {string} */ (dateToYmd(r.attendanceDay.workDate)));
       }
+      await notify({
+        type: 'attendance.correction_decided',
+        toEmployees: [r.employeeId],
+        params: {
+          decision: input.decision.toLowerCase(),
+          date: /** @type {string} */ (dateToYmd(r.attendanceDay.workDate)),
+        },
+      });
       return service.getCorrection(id);
     },
 

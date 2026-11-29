@@ -4,7 +4,7 @@ Multi-tenant HRMS and remote workforce management SaaS for small and medium comp
 **JavaScript only:** React + Vite, Node.js + Express, Prisma + MySQL 8.4, Redis + BullMQ, and later an Electron desktop agent.
 
 - Planning and design: [`docs/`](docs) (Phases 1–5) · Sprint records: [`docs/sprints/`](docs/sprints)
-- Status: **Sprint 11 (Billing, Super Admin and desktop releases)** complete. Sprint records: [`docs/sprints/`](docs/sprints).
+- Status: **Sprint 12 (Reports, notifications, privacy requests, load testing and restore drill)** complete. Sprint records: [`docs/sprints/`](docs/sprints).
 
 ## Repository layout
 
@@ -203,6 +203,30 @@ npm run platform:admin -w apps/backend -- grant someone@example.com OWNER
 ```
 
 Roles: `OWNER` (everything), `SUPPORT` (companies, trials), `BILLING` (suspend, reactivate, prices, payment events), `SECURITY` (audit log). `list` and `revoke <email>` are also available.
+
+## Load testing
+
+k6 runs from its Docker image; the seed creates companies, employees and running work sessions through the real API (needs the API, worker and Mailpit):
+
+```bash
+COMPANIES=4 EMPLOYEES=50 node tests/load/seed.mjs
+```
+
+Start the API without `--watch` and with a higher sign-in limit (several instances emulate tasks behind the load balancer), then:
+
+```bash
+docker run --rm --network host -e API_URLS=http://localhost:3000,http://localhost:3001,http://localhost:3002 -v "$PWD/tests/load:/load" grafana/k6:1.3.0 run /load/hrms.k6.js
+```
+
+Thresholds are the Phase 1 targets (p95 reads < 300 ms, writes < 500 ms, 250 heartbeats/s); k6 exits non-zero if any is missed.
+
+## Backup and restore drill
+
+See [`docs/runbooks/backup-restore.md`](docs/runbooks/backup-restore.md). Locally (after the load-test seed, with `mysqlbinlog` installed):
+
+```bash
+npm run drill:restore
+```
 
 ## Production-like stack in Docker
 

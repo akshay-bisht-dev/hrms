@@ -15,6 +15,8 @@ const Schema = z.object({
     .string()
     .regex(/^smtps?:\/\//)
     .default('smtp://127.0.0.1:1025'),
+  /** Links in notification emails point here. */
+  APP_URL: z.url().default('http://localhost:5173'),
   EMAIL_FROM: z.string().min(3).default('Workforce HRMS <no-reply@hrms.local>'),
   WORKER_NOTIFICATIONS_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
   AWS_REGION: z.string().min(1).default('ap-south-1'),

@@ -37,6 +37,22 @@ jobs:
       - name: Dependency audit (blocks on high/critical)
         run: npm audit --audit-level=high
 
+  security:
+    name: Security scans (secrets, static analysis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Secrets in the whole history (Gitleaks)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 git /repo --no-banner --redact
+      - name: Static analysis (Semgrep; blocks on ERROR findings)
+        run: >
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.140.0 semgrep scan --metrics off
+          --config p/javascript --config p/nodejsscan --config p/owasp-top-ten --config p/secrets
+          --exclude node_modules --exclude dist --exclude docs --severity ERROR --error
+
   integration:
     name: Integration tests (MySQL 8.4 + Redis 7)
     runs-on: ubuntu-latest

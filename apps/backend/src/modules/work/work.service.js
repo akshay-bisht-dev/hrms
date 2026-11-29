@@ -33,6 +33,8 @@ import { REMOTE_LOCATION_TYPES } from '../attendance/engine.js';
 import { SIGNALS, computeTimeline } from './session-engine.js';
 import { stopRunningTimers } from '../tasks/timers.js';
 import { assertWeekOpen } from '../timesheets/lock.js';
+import { notify } from '../../lib/notify.js';
+import { tenantKey } from '../../lib/redis.js';
 
 const ctx = () => /** @type {any} */ (currentContext());
 const fullName = (/** @type {any} */ e) => [e.firstName, e.lastName].filter(Boolean).join(' ');
@@ -209,9 +211,30 @@ const localMinutes = (t, tz) =>
   (((t.getUTCHours() * 60 + t.getUTCMinutes() + offsetMinutes(t, tz)) % 1440) + 1440) % 1440;
 
 /**
- * @param {{ attendance: { recordWorkPunch: Function }, mfaEnforce?: boolean, now?: () => Date }} deps
+ * @param {{ attendance: { recordWorkPunch: Function }, mfaEnforce?: boolean, redis?: import('ioredis').Redis, now?: () => Date }} deps
+ *   `redis` (optional) keeps a small copy of each running session so heartbeats need one database write.
  */
-export function createWorkService({ attendance, mfaEnforce = true, now = () => new Date() }) {
+export function createWorkService({ attendance, mfaEnforce = true, redis, now = () => new Date() }) {
+  // Heartbeat fast path (risk R8). The copy holds what a heartbeat needs; the database stays the truth: the
+  // write only applies while the session is still in the copied state, and anything else takes the full path.
+  const hbKey = (/** @type {string} */ employeeId) => tenantKey(ctx().tenantId, 'hb', employeeId);
+  /** @returns {Promise<{ sessionId: string, status: string, timeoutMs: number, lastHb: number, lastStored: number } | null>} */
+  const hbGet = async (/** @type {string} */ employeeId) => {
+    if (!redis) return null;
+    try {
+      const v = await redis.get(hbKey(employeeId));
+      return v ? JSON.parse(v) : null;
+    } catch {
+      return null;
+    }
+  };
+  const hbSet = async (/** @type {string} */ employeeId, /** @type {any} */ v) => {
+    if (redis) await redis.set(hbKey(employeeId), JSON.stringify(v), 'PX', v.timeoutMs).catch(() => {});
+  };
+  const hbForget = async (/** @type {string} */ employeeId) => {
+    if (redis) await redis.del(hbKey(employeeId)).catch(() => {});
+  };
+
   /** A permission the caller holds; sensitive ones also need a two-step-verified session (as on routes). */
   const holds = (/** @type {string} */ permission, sensitive = false) =>
     Boolean(ctx().permissions?.has(permission)) && (!sensitive || !mfaEnforce || ctx().mfa === true);
@@ -785,13 +808,39 @@ export function createWorkService({ attendance, mfaEnforce = true, now = () => n
      * @param {any} input SessionSignalBody
      */
     async heartbeat(input) {
+      const t = now();
+      const employeeId = ctx().employeeId;
+      const c = employeeId ? await hbGet(employeeId) : null;
+      if (c && t.getTime() - c.lastHb <= c.timeoutMs) {
+        const n = await db().workSession.updateMany({
+          where: { id: c.sessionId, status: /** @type {any} */ (c.status) },
+          data: { lastHeartbeatAt: t },
+        });
+        if (n.count === 1) {
+          const store = t.getTime() - c.lastStored >= c.timeoutMs / 2;
+          if (store) await appendEvent(db(), { id: c.sessionId }, 'HEARTBEAT', t, input);
+          await hbSet(/** @type {string} */ (employeeId), {
+            ...c,
+            lastHb: t.getTime(),
+            lastStored: store ? t.getTime() : c.lastStored,
+          });
+          return {
+            sessionId: c.sessionId,
+            status: c.status,
+            reconnected: false,
+            serverTime: t,
+            nextHeartbeatSec: HEARTBEAT_INTERVAL_SEC,
+          };
+        }
+        await hbForget(/** @type {string} */ (employeeId)); // the session changed elsewhere: take the full path
+      }
       const emp = await me();
       const s = await activeOr409(emp.id);
-      const t = now();
       const timeoutMs = s.policy.heartbeatTimeoutSec * 1000;
       const last = s.lastHeartbeatAt ?? s.startedAt;
       const lost = s.status === 'DISCONNECTED' || t.getTime() - last.getTime() > timeoutMs;
       let status = s.status;
+      let storedAt = t.getTime();
       if (lost) {
         const onBreak = await db().workBreak.findFirst({ where: { sessionId: s.id, endedAt: null } });
         status = onBreak ? 'ON_BREAK' : 'ACTIVE';
@@ -805,10 +854,21 @@ export function createWorkService({ attendance, mfaEnforce = true, now = () => n
           orderBy: { serverTs: 'desc' },
           select: { serverTs: true },
         });
-        if (!lastStored || t.getTime() - lastStored.serverTs.getTime() >= timeoutMs / 2)
+        storedAt = lastStored?.serverTs.getTime() ?? 0;
+        if (!lastStored || t.getTime() - lastStored.serverTs.getTime() >= timeoutMs / 2) {
           await appendEvent(db(), s, 'HEARTBEAT', t, input);
+          storedAt = t.getTime();
+        }
       }
       await db().workSession.update({ where: { id: s.id }, data: { lastHeartbeatAt: t, status } });
+      if (status === 'ACTIVE' || status === 'ON_BREAK')
+        await hbSet(emp.id, {
+          sessionId: s.id,
+          status,
+          timeoutMs,
+          lastHb: t.getTime(),
+          lastStored: storedAt,
+        });
       return {
         sessionId: s.id,
         status,
@@ -1117,6 +1177,15 @@ export function createWorkService({ attendance, mfaEnforce = true, now = () => n
           changes: { kind: c.kind, ...(d.comment ? { comment: d.comment } : {}) },
         });
       });
+      const day = await db().workSession.findUnique({
+        where: { id: c.sessionId },
+        select: { workDate: true },
+      });
+      await notify({
+        type: 'work.correction_decided',
+        toEmployees: [c.employeeId],
+        params: { decision: d.decision.toLowerCase(), date: dateToYmd(day?.workDate ?? null) ?? '' },
+      });
       return correctionDto(await db().workCorrection.findUnique({ where: { id } }));
     },
 
@@ -1258,6 +1327,15 @@ export function createWorkService({ attendance, mfaEnforce = true, now = () => n
         entityType: 'WfhRequest',
         entityId: id,
         changes: d.comment ? { comment: d.comment } : undefined,
+      });
+      await notify({
+        type: 'wfh.decided',
+        toEmployees: [r.employeeId],
+        params: {
+          decision: d.decision.toLowerCase(),
+          from: dateToYmd(r.fromDate) ?? '',
+          to: dateToYmd(r.toDate) ?? '',
+        },
       });
       return wfhDto(await db().wfhRequest.findUnique({ where: { id }, include: { workLocation: true } }));
     },

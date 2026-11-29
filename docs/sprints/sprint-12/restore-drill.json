@@ -1,0 +1,73 @@
+{
+  "ranAt": "2026-11-28T22:04:45.930Z",
+  "source": "hrms",
+  "backup": {
+    "bytes": 45752928,
+    "sha256": "30bdfc4fb7c9e01affbc98904840892f15ddeea7cc4f61de11de643bcc694caf",
+    "binlog": "binlog.000016:249739370"
+  },
+  "recoveredTo": "2026-11-28 22:04:12",
+  "tables": 137,
+  "rows": 261639,
+  "timingsMs": {
+    "store a document through the API (scanned by the worker)": 471,
+    "backup (mysqldump, consistent, with binlog position)": 2072,
+    "restore into isolated database": 13458,
+    "point-in-time replay (binary log up to just before the incident)": 206,
+    "verification": 16861
+  },
+  "totalMs": 54237,
+  "checks": [
+    {
+      "name": "every table restored with the row count it had at backup time",
+      "ok": true,
+      "detail": "137 tables"
+    },
+    {
+      "name": "the change made after the backup was recovered (point-in-time)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the incident after the recovery point is not in the restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "database triggers restored (append-only audit and access logs)",
+      "ok": true,
+      "detail": "20 triggers"
+    },
+    {
+      "name": "the audit log is still append-only after restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration history restored",
+      "ok": true,
+      "detail": "11 migrations"
+    },
+    {
+      "name": "the API starts on the restored database",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the API on the restored database signs a person in",
+      "ok": true,
+      "detail": "load-owner-1795901630678-0@example.com"
+    },
+    {
+      "name": "and reads company data",
+      "ok": true,
+      "detail": "4 employees on the first page"
+    },
+    {
+      "name": "a file stored before the backup downloads intact through the restored app",
+      "ok": true,
+      "detail": "75 bytes, sha-256 e494eefbc74b…"
+    }
+  ],
+  "passed": true
+}

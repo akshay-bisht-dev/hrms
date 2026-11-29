@@ -15,6 +15,14 @@ import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError
 import { addDays, dateToYmd, eachDay, localYmd, ymdToDate, zonedTime } from '../../lib/time.js';
 import { anyOf, employeeScope } from '../employees/scope.js';
 import { weekOf } from './lock.js';
+import { notify } from '../../lib/notify.js';
+
+/** How a review decision reads in a notification. @type {Record<string, string>} */
+const DECISION_WORD = {
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  CHANGES_REQUESTED: 'sent back for changes',
+};
 
 const ctx = () => /** @type {any} */ (currentContext());
 const fullName = (/** @type {any} */ e) => [e.firstName, e.lastName].filter(Boolean).join(' ');
@@ -360,6 +368,14 @@ export function createTimesheetsService({ work, mfaEnforce = true, now = () => n
         entityType: 'DailyWorkReport',
         entityId: id,
       });
+      await notify({
+        type: 'work_report.decided',
+        toEmployees: [r.employeeId],
+        params: {
+          decision: DECISION_WORD[d.decision] ?? d.decision.toLowerCase(),
+          date: dateToYmd(r.workDate) ?? '',
+        },
+      });
       return service.getReport(id);
     },
 
@@ -498,6 +514,14 @@ export function createTimesheetsService({ work, mfaEnforce = true, now = () => n
         action: `timesheet.${d.decision.toLowerCase()}`,
         entityType: 'TimesheetApproval',
         entityId: id,
+      });
+      await notify({
+        type: 'timesheet.decided',
+        toEmployees: [t.employeeId],
+        params: {
+          decision: DECISION_WORD[d.decision] ?? d.decision.toLowerCase(),
+          week: dateToYmd(t.weekStart) ?? '',
+        },
       });
       return service.getTimesheet(id);
     },

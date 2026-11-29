@@ -36,6 +36,13 @@ ${
 
 /** @type {Record<string, (d: Record<string, string>) => { subject: string, text: string, html: string }>} */
 export const TEMPLATES = {
+  // App notifications: a title, one short line, a link. Details stay in the app; nothing sensitive is emailed.
+  notice: (d) =>
+    layout(
+      d.title,
+      [...(d.company ? [`${d.company}`] : []), d.text, 'Open Workforce HRMS to see the details.'],
+      { label: 'Open Workforce HRMS', url: d.url },
+    ),
   'verify-email': (d) =>
     layout(
       'Confirm your email address',

@@ -67,6 +67,19 @@ beforeAll(async () => {
     await post('/tenants/invitations', { email: h.uniqueEmail('apending'), roleIds: [ids.role] })
   ).id;
   ids.session = (await A.call('get', '/auth/sessions').expect(200)).body.data[0].id;
+  await runWithContext(
+    { requestId: 'x', tenantId: A.tenantId, userId: member.userId },
+    async () =>
+      await h.services.notifications.send({
+        type: 'payroll.payslip_ready',
+        toUsers: [A.userId],
+        params: { period: 'A period' },
+      }),
+  );
+  ids.notification = (await A.call('get', '/notifications').expect(200)).body.data[0].id;
+  ids.reportExport = (
+    await A.call('post', '/reports/exports').send({ report: 'employees', params: {} }).expect(202)
+  ).body.id;
   const emp = await post('/employees', {
     firstName: 'A person',
     legalEntityId: ids.legalEntity,
@@ -75,6 +88,16 @@ beforeAll(async () => {
     nationalId: 'ABCDE1234F',
   });
   ids.employee = emp.id;
+  ids.privacyRequest = (
+    await A.call('post', '/privacy/requests')
+      .send({
+        type: 'ERASURE',
+        employeeId: ids.employee,
+        requesterEmail: 'subject@example.com',
+        details: 'A data',
+      })
+      .expect(201)
+  ).body.id;
   ids.employmentRecord = (
     await A.call('get', `/employees/${emp.id}/employment-records`).expect(200)
   ).body.data[0].id;
@@ -327,6 +350,13 @@ function fixtureFor(method, path) {
     [/^\/attendance\/shifts\/:id$/, { id: ids.shift }, { name: 'Pwned' }],
     [/^\/work\/sessions\/:id$/, { id: ids.workSession }, undefined],
     [/^\/projects\/:id$/, { id: ids.project }, { name: 'Pwned' }],
+    [/^\/notifications\/:id\/read$/, { id: ids.notification }, undefined],
+    [
+      /^\/privacy\/requests\/:id(\/[a-z/-]+)?$/,
+      { id: ids.privacyRequest },
+      { outcome: 'REFUSED', note: 'Pwned by B' },
+    ],
+    [/^\/reports\/exports\/:id\/download$/, { id: ids.reportExport }, undefined],
     [
       /^\/monitoring\/activations\/:id(\/(complete|pause|resume))?$/,
       { id: ids.activation },
@@ -509,6 +539,7 @@ test('every id route answers 404 to another tenant (generated from the route reg
     /^\/payroll\/tax-declarations\/me\/:fy$/,
     /^\/work-reports\/me\/:date(\/submit)?$/,
     /^\/timesheets\/me\/:date\/submit$/,
+    /^\/notification-templates\/:key(\/preview)?$/, // the caller's own company wording
   ];
   // Device routes are covered by their own test below (they take a device token, not a web session).
   const routes = listRoutes(apiRouter(h.services.routes)).filter(

@@ -5,6 +5,7 @@ import { runWithContext } from '../src/lib/context.js';
 import { db } from '../src/lib/db.js';
 import { offsetMinutes } from '../src/lib/time.js';
 import { createWorkService } from '../src/modules/work/work.service.js';
+import { createAttendanceService } from '../src/modules/attendance/attendance.service.js';
 import { startHarness } from './helpers/harness.js';
 
 let h;
@@ -328,7 +329,17 @@ describe('policies', () => {
 });
 
 describe('disconnection, the sweeper and corrections (controlled clock)', () => {
-  const base = Date.now() - 8 * 3_600_000; // eight hours ago, so corrections are never in the future
+  // The scenario runs for about three hours of simulated time and must stay inside one local day (Today lists
+  // only today's sessions), in the past (corrections are never in the future). So it starts at 09:00 local time
+  // on the latest day where that is at least four hours ago. (It used to start "8 hours ago", which crossed
+  // midnight in India when the suite ran shortly after midnight UTC.)
+  const base = (() => {
+    const off = offsetMinutes(new Date(), TZ) * 60_000;
+    const localMidnight = Math.floor((Date.now() + off) / 86_400_000) * 86_400_000 - off;
+    let start = localMidnight + 9 * 3_600_000;
+    while (start > Date.now() - 4 * 3_600_000) start -= 86_400_000;
+    return start;
+  })();
   let clock = base;
   const min = (m) => new Date(base + m * 60_000);
   let work;
@@ -353,7 +364,9 @@ describe('disconnection, the sweeper and corrections (controlled clock)', () => 
   };
 
   beforeAll(() => {
-    work = createWorkService({ attendance: h.services.attendance, now: () => new Date(clock) });
+    // Attendance runs on the same clock, so clock-ins and clock-outs line up with the simulated session.
+    const attendance = createAttendanceService({ now: () => new Date(clock) });
+    work = createWorkService({ attendance, now: () => new Date(clock) });
     tara.employeeId = timed.id;
     maya.userId = manager.userId;
     maya.employeeId = mgr.id;
