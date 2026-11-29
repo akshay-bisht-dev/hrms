@@ -50,7 +50,7 @@ jobs:
       - name: Static analysis (Semgrep; blocks on ERROR findings)
         run: >
           docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.140.0 semgrep scan --metrics off
-          --config p/javascript --config p/nodejsscan --config p/express --config p/secrets
+          --config p/javascript --config p/nodejsscan --config p/owasp-top-ten --config p/secrets
           --exclude node_modules --exclude dist --exclude docs --severity ERROR --error
 
   integration:
