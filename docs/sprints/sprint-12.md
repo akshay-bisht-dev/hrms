@@ -1,6 +1,6 @@
 # Sprint 12 — Reports, notifications, privacy requests, hardening and restore drill
 
-Status: **Awaiting approval** · Date: 2026-11-28 · Branch: `sprint-12/reports-hardening`
+Status: **Approved** · Date: 2026-11-28 · Branch: `sprint-12/reports-hardening`
 
 ## 1. Objectives
 - **Reports and analytics:** company figures, plus exports that are safe to hand out.
@@ -231,4 +231,4 @@ Raw output: `docs/sprints/sprint-12/k6-output.txt`.
 ![My privacy](sprint-12/my-privacy.png)
 
 ## 12. Approval
-Awaiting the owner's approval. On approval: pull request to `main`, merge after CI passes (including the new security job), then Sprint 13.
+Approved by the owner on 2026-11-29; merged to `main` through a pull request after CI passed (including the new security job). The privacy regimes stay marked provisional until a lawyer reviews them.
