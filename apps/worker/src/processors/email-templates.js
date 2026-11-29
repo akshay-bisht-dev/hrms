@@ -36,6 +36,23 @@ ${
 
 /** @type {Record<string, (d: Record<string, string>) => { subject: string, text: string, html: string }>} */
 export const TEMPLATES = {
+  // Candidates (people outside the company): plain facts, no internal details.
+  'application-received': (d) =>
+    layout(`We received your application`, [
+      `Hi ${d.name},`,
+      `Thank you for applying for ${d.role} at ${d.company}. We will be in touch about the next steps.`,
+      'If you did not apply, you can ignore this email.',
+    ]),
+  offer: (d) =>
+    layout(
+      `Your offer from ${d.company}`,
+      [
+        `Hi ${d.name},`,
+        `${d.company} is pleased to offer you the role of ${d.role}. Open the link to read the offer letter and accept or decline it by ${d.expiresOn}.`,
+        'The link is personal: please do not forward this email.',
+      ],
+      { label: 'View your offer', url: d.url },
+    ),
   // App notifications: a title, one short line, a link. Details stay in the app; nothing sensitive is emailed.
   notice: (d) =>
     layout(

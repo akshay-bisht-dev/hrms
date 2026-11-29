@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { runWithContext } from '@hrms/backend/lib/context.js';
 import { verifyDocument } from '@hrms/backend/modules/employees/verify-document.js';
+import { verifyResume } from '@hrms/backend/modules/recruitment/verify-resume.js';
 
 /**
  * Jobs that touch tenant data run inside that tenant's context, so the tenant-scoped Prisma client applies
@@ -9,6 +10,9 @@ import { verifyDocument } from '@hrms/backend/modules/employees/verify-document.
  */
 export const FilesJobs = {
   'verify-document': z.object({ tenantId: z.uuid(), documentId: z.uuid() }).strict(),
+  'verify-resume': z
+    .object({ tenantId: z.uuid(), candidateId: z.uuid(), key: z.string().min(10).max(500) })
+    .strict(),
 };
 export const ImportJobs = {
   employees: z.object({ tenantId: z.uuid(), userId: z.uuid(), jobId: z.uuid() }).strict(),
@@ -19,12 +23,16 @@ export function createFilesProcessor({ files, bucket, logger }) {
   return async (/** @type {import('bullmq').Job} */ job) => {
     const schema = FilesJobs[/** @type {keyof typeof FilesJobs} */ (job.name)];
     if (!schema) throw new Error(`Unknown files job: ${job.name}`);
-    const { tenantId, documentId } = schema.parse(job.data);
-    const result = await runWithContext(
-      { requestId: `job:${job.id}`, tenantId },
-      async () => await verifyDocument({ files, bucket }, documentId),
-    );
-    logger.info({ jobId: job.id, documentId, result }, 'Document checked');
+    const data = /** @type {any} */ (schema.parse(job.data));
+    const inTenant = (/** @type {() => Promise<any>} */ fn) =>
+      runWithContext({ requestId: `job:${job.id}`, tenantId: data.tenantId }, async () => await fn());
+    if (job.name === 'verify-resume') {
+      const result = await inTenant(() => verifyResume({ files, bucket }, data.candidateId, data.key));
+      logger.info({ jobId: job.id, candidateId: data.candidateId, result }, 'Resume checked');
+      return { result };
+    }
+    const result = await inTenant(() => verifyDocument({ files, bucket }, data.documentId));
+    logger.info({ jobId: job.id, documentId: data.documentId, result }, 'Document checked');
     return { result };
   };
 }

@@ -13,6 +13,7 @@ import { createScreenshotsProcessor } from './processors/screenshots.js';
 import { createBillingProcessor } from './processors/billing.js';
 import { createReportsProcessor } from './processors/reports.js';
 import { createReportsService } from '@hrms/backend/modules/reports/reports.service.js';
+import { createRecruitmentService } from '@hrms/backend/modules/recruitment/recruitment.service.js';
 import { createBillingService } from '@hrms/backend/modules/billing/billing.service.js';
 import { createStripeGateway } from '@hrms/backend/modules/billing/gateway.js';
 import { createGovernanceService } from '@hrms/backend/modules/monitoring/governance.service.js';
@@ -104,6 +105,11 @@ const notifications = createNotificationsService({
 setNotifier(notifications.safeSend);
 const reports = createReportsService({ files, bucket: config.S3_BUCKET_REPORTS });
 const reportsQueue = new Queue(QUEUES.REPORTS, { connection, defaultJobOptions: DEFAULT_JOB_OPTIONS });
+const recruitment = createRecruitmentService({
+  files,
+  bucket: config.S3_BUCKET_DOCUMENTS,
+  appUrl: config.APP_URL,
+});
 const payrollConfig = createPayrollConfigService();
 const payrollRuns = createPayrollRunService({
   config: payrollConfig,
@@ -145,6 +151,7 @@ const workers = [
         leave,
         payrollRuns,
         work,
+        recruitment,
         platformDb,
         queue: workSessionsQueue,
         logger,

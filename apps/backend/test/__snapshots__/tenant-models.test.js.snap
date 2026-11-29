@@ -3,6 +3,7 @@
 exports[`tenant model guard (TEN-04) tenant models with an id that lack UNIQUE(tenantId, id) are reviewed leaf tables 1`] = `
 [
   "Announcement",
+  "ApplicationActivity",
   "ApplicationUsageRecord",
   "ApprovalStep",
   "Asset",

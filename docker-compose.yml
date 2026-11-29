@@ -75,6 +75,9 @@ services:
       FRONTEND_URL: http://localhost:8080
       ENABLE_API_DOCS: 'true'
       LOG_LEVEL: info
+      # Cloudflare's published Turnstile TEST keys (always pass). Local stack only; production uses real keys.
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
     depends_on:
       mysql: { condition: service_healthy }
 

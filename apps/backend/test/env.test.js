@@ -45,11 +45,15 @@ describe('environment validation', () => {
       /DATA_ENCRYPTION_KEY/,
     );
   });
+  const CAPTCHA = { TURNSTILE_SECRET_KEY: 'test-secret-key', TURNSTILE_SITE_KEY: 'test-site-key' };
+  test('the careers page CAPTCHA keys are required in production', () => {
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow(/CAPTCHA/);
+  });
   test('secure cookies cannot be turned off in production', () => {
-    expect(() => loadEnv({ ...base, NODE_ENV: 'production', COOKIE_SECURE: 'false' })).toThrow(
+    expect(() => loadEnv({ ...base, ...CAPTCHA, NODE_ENV: 'production', COOKIE_SECURE: 'false' })).toThrow(
       /COOKIE_SECURE/,
     );
-    expect(cookieSecure(loadEnv({ ...base, NODE_ENV: 'production' }))).toBe(true);
+    expect(cookieSecure(loadEnv({ ...base, ...CAPTCHA, NODE_ENV: 'production' }))).toBe(true);
     expect(cookieSecure(loadEnv({ ...base, NODE_ENV: 'development' }))).toBe(false);
   });
 });

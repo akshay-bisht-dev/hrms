@@ -49,6 +49,14 @@ export const SCHEDULES = [
     data: {},
   },
   // Leave accruals and year-end expiry for the current month (idempotent per period key), every 6 hours.
+  // Expires unanswered offers and erases candidates past their retention date, once a day in every company.
+  {
+    queue: QUEUES.WORK_SESSIONS,
+    id: 'recruitment-daily',
+    every: 24 * 60 * 60_000,
+    name: 'recruitment-daily',
+    data: {},
+  },
   {
     queue: QUEUES.WORK_SESSIONS,
     id: 'leave-accrual',

@@ -23,6 +23,9 @@ export const WorkSessionJobs = {
   'employment-apply-due-tenant': z.object({ tenantId: z.uuid() }).strict(),
   /** Repeatable (daily): fans out leave accruals for the current month; credits are idempotent per period. */
   'leave-accrual': z.object({}).strict(),
+  /** Repeatable (daily): expire unanswered offers and erase candidates past retention, in every company. */
+  'recruitment-daily': z.object({}).strict(),
+  'recruitment-daily-tenant': z.object({ tenantId: z.uuid() }).strict(),
   /** Repeatable (every minute): marks silent sessions disconnected and closes abandoned ones. */
   'work-session-sweep': z.object({}).strict(),
   'work-session-sweep-tenant': z.object({ tenantId: z.uuid() }).strict(),
@@ -46,7 +49,7 @@ export const LIVE_TENANT_STATUSES = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
  * Processor for the `work-sessions` queue: the work-session sweeper, attendance roll-up and recalculation, and applying
  * future-dated employment changes. Tenant jobs run inside the tenant's context so the tenant-scoped
  * client applies exactly as for API requests.
- * @param {{ attendance: any, employees: any, leave?: any, payrollRuns?: any, work?: any, platformDb: () => any, queue: { add: Function },
+ * @param {{ attendance: any, employees: any, leave?: any, payrollRuns?: any, work?: any, recruitment?: any, platformDb: () => any, queue: { add: Function },
  *           logger: import('pino').Logger, now?: () => Date }} deps
  */
 export function createWorkSessionsProcessor({
@@ -55,18 +58,20 @@ export function createWorkSessionsProcessor({
   leave,
   payrollRuns,
   work,
+  recruitment,
   platformDb,
   queue,
   logger,
   now = () => new Date(),
 }) {
   /**
-   * One child job per live tenant; the job id makes a repeated fan-out in the same hour (or minute) a no-op.
-   * @param {string} child @param {'hour' | 'minute'} [bucket]
+   * One child job per live tenant (or every company: retention runs even for suspended ones); the job id makes
+   * a repeated fan-out in the same hour (or minute) a no-op.
+   * @param {string} child @param {'hour' | 'minute'} [bucket] @param {boolean} [everyCompany]
    */
-  async function fanOut(child, bucket = 'hour') {
+  async function fanOut(child, bucket = 'hour', everyCompany = false) {
     const tenants = await platformDb().tenant.findMany({
-      where: { status: { in: LIVE_TENANT_STATUSES } },
+      where: everyCompany ? {} : { status: { in: LIVE_TENANT_STATUSES } },
       select: { id: true },
     });
     const hour = now()
@@ -92,6 +97,14 @@ export function createWorkSessionsProcessor({
         return fanOut('employment-apply-due-tenant');
       case 'leave-accrual':
         return fanOut('leave-accrual-tenant');
+      case 'recruitment-daily':
+        return fanOut('recruitment-daily-tenant', 'hour', true);
+      case 'recruitment-daily-tenant': {
+        const out = await inTenant(() => recruitment.daily());
+        if (out.offersExpired || out.candidatesErased)
+          logger.info({ tenantId: data.tenantId, ...out }, 'Recruitment housekeeping');
+        return out;
+      }
       case 'work-session-sweep':
         return fanOut('work-session-sweep-tenant', 'minute');
       case 'work-session-sweep-tenant': {

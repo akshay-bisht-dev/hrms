@@ -754,6 +754,105 @@ await check(
     if (rows.length) throw new Error(`not dump-safe: ${rows.map((r) => r.name).join(', ')}`);
   },
 );
+// ── Recruitment (Sprint 13) ──
+const reqn = {
+  id: id(),
+  tenantId: A.t.id,
+  title: 'Smoke role',
+  employmentType: 'FULL_TIME',
+  requestedBy: id(),
+};
+await check(
+  'a requisition hires 1 to 1000 people',
+  () => db.jobRequisition.create({ data: { ...reqn, id: id(), headcount: 0 } }),
+  /check|constraint/i,
+);
+await check(
+  'a requisition budget minimum is not above its maximum',
+  () =>
+    db.jobRequisition.create({
+      data: { ...reqn, id: id(), budgetCurrency: 'INR', budgetMin: '10', budgetMax: '5' },
+    }),
+  /check|constraint/i,
+);
+await db.jobRequisition.create({ data: reqn });
+const post = {
+  id: id(),
+  tenantId: A.t.id,
+  requisitionId: reqn.id,
+  slug: `smoke-${id().slice(0, 8)}`,
+  title: 'Smoke',
+  description: 'x',
+  workMode: 'OFFICE',
+  pipelineStages: ['Applied', 'Offer'],
+};
+await db.jobPosting.create({ data: post });
+const cand = {
+  id: id(),
+  tenantId: A.t.id,
+  firstName: 'Smoke',
+  email: `smoke-${id()}@example.com`,
+  source: 'MANUAL',
+};
+await db.candidate.create({ data: cand });
+const appl = {
+  id: id(),
+  tenantId: A.t.id,
+  postingId: post.id,
+  candidateId: cand.id,
+  stage: 'Applied',
+  appliedAt: new Date(),
+};
+await check(
+  'a closed application records when it was decided',
+  () => db.jobApplication.create({ data: { ...appl, status: 'REJECTED' } }),
+  /check|constraint/i,
+);
+await db.jobApplication.create({ data: appl });
+await check(
+  'an interview ends after it starts',
+  () =>
+    db.interview.create({
+      data: {
+        id: id(),
+        tenantId: A.t.id,
+        applicationId: appl.id,
+        round: 1,
+        scheduledStart: new Date('2027-01-02'),
+        scheduledEnd: new Date('2027-01-01'),
+        mode: 'VIDEO',
+        interviewerEmployeeIds: [],
+      },
+    }),
+  /check|constraint/i,
+);
+const offer = {
+  id: id(),
+  tenantId: A.t.id,
+  applicationId: appl.id,
+  currency: 'INR',
+  annualCtc: '100',
+  createdBy: 'u1',
+};
+await check(
+  'an offer amount is above zero',
+  () => db.offer.create({ data: { ...offer, annualCtc: '0' } }),
+  /check|constraint/i,
+);
+await check(
+  'an offer is never approved by its author',
+  () => db.offer.create({ data: { ...offer, approvedBy: 'u1' } }),
+  /check|constraint/i,
+);
+await db.applicationActivity.create({
+  data: { id: id(), tenantId: A.t.id, applicationId: appl.id, type: 'NOTE', note: 'x' },
+});
+await check(
+  'application history is append-only',
+  async () =>
+    db.applicationActivity.updateMany({ where: { applicationId: appl.id }, data: { note: 'changed' } }),
+  /IMMUTABLE/,
+);
 console.table(results);
 await db.$disconnect();
 process.exit(results.some((r) => r[1] !== 'pass') ? 1 : 0);

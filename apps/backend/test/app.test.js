@@ -95,7 +95,12 @@ describe('API docs', () => {
     expect(res.text).toMatch(/swagger-ui/i);
   });
   test('docs are disabled in production by default', async () => {
-    const prod = testEnv({ NODE_ENV: 'production', COOKIE_SECURE: 'true' });
+    const prod = testEnv({
+      NODE_ENV: 'production',
+      COOKIE_SECURE: 'true',
+      TURNSTILE_SECRET_KEY: 'test-secret-key',
+      TURNSTILE_SITE_KEY: 'test-site-key',
+    });
     await request(createApp({ env: prod, logger, readinessChecks: [] }))
       .get('/api/docs/openapi.json')
       .expect(404);

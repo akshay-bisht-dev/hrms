@@ -6,6 +6,7 @@ import { apiRouter } from '../src/routes/index.js';
 import { listRoutes } from '../src/lib/route-registry.js';
 import request from 'supertest';
 import { runWithContext } from '../src/lib/context.js';
+import { db } from '../src/lib/db.js';
 import { platformDb } from '../src/lib/db.js';
 import { newId } from '@hrms/shared/ids';
 import { startHarness } from './helpers/harness.js';
@@ -88,6 +89,77 @@ beforeAll(async () => {
     nationalId: 'ABCDE1234F',
   });
   ids.employee = emp.id;
+  // Recruitment records of company A (created directly: only their ids matter here).
+  await runWithContext({ requestId: 'x', tenantId: A.tenantId }, async () => {
+    const d = db();
+    ids.requisition = newId();
+    await d.jobRequisition.create({
+      data: {
+        id: ids.requisition,
+        title: 'A role',
+        employmentType: 'FULL_TIME',
+        status: 'PENDING_APPROVAL',
+        requestedBy: A.userId,
+      },
+    });
+    ids.posting = newId();
+    await d.jobPosting.create({
+      data: {
+        id: ids.posting,
+        requisitionId: ids.requisition,
+        slug: `a-role-${ids.posting.slice(0, 8)}`,
+        title: 'A role',
+        description: 'A role description',
+        workMode: 'OFFICE',
+        pipelineStages: ['Applied', 'Screening', 'Offer'],
+      },
+    });
+    ids.candidate = newId();
+    await d.candidate.create({
+      data: {
+        id: ids.candidate,
+        firstName: 'A cand',
+        email: `a-cand-${ids.candidate}@example.com`,
+        source: 'MANUAL',
+        resumeKey: 'tenant/a/resume.pdf',
+        resumeScanStatus: 'CLEAN',
+      },
+    });
+    ids.application = newId();
+    await d.jobApplication.create({
+      data: {
+        id: ids.application,
+        postingId: ids.posting,
+        candidateId: ids.candidate,
+        stage: 'Applied',
+        appliedAt: new Date(),
+      },
+    });
+    ids.interview = newId();
+    await d.interview.create({
+      data: {
+        id: ids.interview,
+        applicationId: ids.application,
+        round: 1,
+        scheduledStart: new Date(Date.now() - 7_200_000),
+        scheduledEnd: new Date(Date.now() - 3_600_000),
+        mode: 'VIDEO',
+        interviewerEmployeeIds: [ids.employee],
+      },
+    });
+    ids.offer = newId();
+    await d.offer.create({
+      data: {
+        id: ids.offer,
+        applicationId: ids.application,
+        currency: 'INR',
+        annualCtc: '100',
+        status: 'ACCEPTED',
+        letterKey: 'tenant/a/offer.pdf',
+        createdBy: A.userId,
+      },
+    });
+  });
   ids.privacyRequest = (
     await A.call('post', '/privacy/requests')
       .send({
@@ -351,6 +423,26 @@ function fixtureFor(method, path) {
     [/^\/work\/sessions\/:id$/, { id: ids.workSession }, undefined],
     [/^\/projects\/:id$/, { id: ids.project }, { name: 'Pwned' }],
     [/^\/notifications\/:id\/read$/, { id: ids.notification }, undefined],
+    [/^\/recruitment\/requisitions\/:id$/, { id: ids.requisition }, { title: 'Pwned' }],
+    [/^\/recruitment\/requisitions\/:id\/submit$/, { id: ids.requisition }, undefined],
+    [/^\/recruitment\/requisitions\/:id\/decision$/, { id: ids.requisition }, { decision: 'APPROVED' }],
+    [/^\/recruitment\/requisitions\/:id\/status$/, { id: ids.requisition }, { status: 'CLOSED' }],
+    [/^\/recruitment\/postings\/:id(\/board)?$/, { id: ids.posting }, { title: 'Pwned' }],
+    [/^\/recruitment\/postings\/:id\/status$/, { id: ids.posting }, { status: 'CLOSED' }],
+    [/^\/recruitment\/candidates\/:id(\/resume-url)?$/, { id: ids.candidate }, undefined],
+    [/^\/recruitment\/applications\/:id\/stage$/, { id: ids.application }, { stage: 'Screening' }],
+    [/^\/recruitment\/applications\/:id\/reject$/, { id: ids.application }, { reason: 'Pwned' }],
+    [/^\/recruitment\/applications\/:id\/notes$/, { id: ids.application }, { note: 'Pwned' }],
+    [/^\/recruitment\/interviews\/:id(\/cancel)?$/, { id: ids.interview }, undefined],
+    [
+      /^\/recruitment\/interviews\/:id\/feedback$/,
+      { id: ids.interview },
+      { recommendation: 'YES', rating: 3 },
+    ],
+    [/^\/recruitment\/offers\/:id(\/submit|\/send|\/letter-url)?$/, { id: ids.offer }, undefined],
+    [/^\/recruitment\/offers\/:id\/decision$/, { id: ids.offer }, { decision: 'APPROVED' }],
+    [/^\/recruitment\/offers\/:id\/withdraw$/, { id: ids.offer }, { reason: 'Pwned' }],
+    [/^\/recruitment\/offers\/:id\/hire$/, { id: ids.offer }, { legalEntityId: ids.legalEntity }],
     [
       /^\/privacy\/requests\/:id(\/[a-z/-]+)?$/,
       { id: ids.privacyRequest },

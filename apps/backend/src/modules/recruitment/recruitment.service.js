@@ -795,6 +795,7 @@ export function createRecruitmentService({
     },
     /** @param {string} id */
     async cancelInterview(id) {
+      if (!(await db().interview.findUnique({ where: { id } }))) throw new NotFoundError();
       const n = await db().interview.updateMany({
         where: { id, status: 'SCHEDULED' },
         data: { status: 'CANCELLED' },
