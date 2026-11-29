@@ -46,6 +46,7 @@ model Tenant {
   dataSubjectRequests   DataSubjectRequest[]
   notificationPrefs     NotificationPreference[]
   reportExports         ReportExport[]
+  careersPage           CareersPage?
   shifts                Shift[]
   overtimeRules         OvertimeRule[]
   attendancePolicies    AttendancePolicy[]

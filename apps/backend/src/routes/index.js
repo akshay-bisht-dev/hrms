@@ -30,6 +30,7 @@ import {
 } from '../modules/notifications/notifications.routes.js';
 import { reportsRouter } from '../modules/reports/reports.routes.js';
 import { privacyRouter } from '../modules/privacy/privacy.routes.js';
+import { publicRouter, recruitmentRouter } from '../modules/recruitment/recruitment.routes.js';
 
 /**
  * Mounts all /api/v1 module routers. Every route must declare its access ('public', 'authenticated' or a
@@ -58,6 +59,8 @@ import { privacyRouter } from '../modules/privacy/privacy.routes.js';
  * @param {Parameters<typeof notificationsRouter>[0]} [services.notificationsRoutes]
  * @param {Parameters<typeof reportsRouter>[0]} [services.reportsRoutes]
  * @param {Parameters<typeof privacyRouter>[0]} [services.privacyRoutes]
+ * @param {Parameters<typeof recruitmentRouter>[0]} [services.recruitmentRoutes]
+ * @param {Parameters<typeof publicRouter>[0]} [services.publicRoutes]
  * @returns {import('express').Router}
  */
 export function apiRouter(services) {
@@ -174,6 +177,16 @@ export function apiRouter(services) {
     const r = privacyRouter(services.privacyRoutes);
     /** @type {any} */ (r).__mountpath = '/privacy';
     router.use('/privacy', r);
+  }
+  if (services?.recruitmentRoutes) {
+    const r = recruitmentRouter(services.recruitmentRoutes);
+    /** @type {any} */ (r).__mountpath = '/recruitment';
+    router.use('/recruitment', r);
+  }
+  if (services?.publicRoutes) {
+    const r = publicRouter(services.publicRoutes);
+    /** @type {any} */ (r).__mountpath = '/public';
+    router.use('/public', r);
   }
   if (services?.platformRoutes) {
     const r = platformRouter(services.platformRoutes);

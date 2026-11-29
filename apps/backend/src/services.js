@@ -25,6 +25,8 @@ import { createNotificationsService } from './modules/notifications/notification
 import { setNotifier } from './lib/notify.js';
 import { createReportsService } from './modules/reports/reports.service.js';
 import { createPrivacyService } from './modules/privacy/privacy.service.js';
+import { createRecruitmentService } from './modules/recruitment/recruitment.service.js';
+import { createCareersService } from './modules/recruitment/careers.service.js';
 import { createPlatformService, platformAccess } from './modules/platform/platform.service.js';
 import { createDevicesService, deviceAccess } from './modules/monitoring/devices.service.js';
 import { createScreenshotsService } from './modules/monitoring/screenshots.service.js';
@@ -102,6 +104,22 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     screenshots,
     redis,
   });
+  const recruitment = createRecruitmentService({
+    files: files_,
+    bucket: buckets.documents,
+    queues,
+    employees,
+    appUrl: appUrl(env),
+  });
+  const careers = createCareersService({
+    jwt,
+    files: files_,
+    bucket: buckets.documents,
+    recruitment,
+    queues,
+    turnstileSecret: env.TURNSTILE_SECRET_KEY,
+    turnstileSiteKey: env.TURNSTILE_SITE_KEY,
+  });
   const device = deviceAccess({ jwt });
   const agentVersions = {
     latest: env.AGENT_LATEST_VERSION,
@@ -129,6 +147,8 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
     notifications,
     reports,
     privacy,
+    recruitment,
+    careers,
     platform,
     devices,
     screenshots,
@@ -170,6 +190,14 @@ export function buildServices({ env, logger, redis, queues, breachCheck, files }
       notificationsRoutes: { access: accessControl, notifications },
       reportsRoutes: { access: accessControl, reports },
       privacyRoutes: { access: accessControl, privacy },
+      recruitmentRoutes: { access: accessControl, recruitment },
+      publicRoutes: {
+        access: accessControl,
+        careers,
+        recruitment,
+        redis,
+        limitPerMin: env.AUTH_IP_LIMIT_PER_MIN,
+      },
       platformRoutes: {
         access: accessControl,
         platform,

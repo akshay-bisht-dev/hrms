@@ -88,6 +88,9 @@ export const EnvSchema = z
       .regex(/^\d+\.\d+\.\d+$/)
       .default('0.1.0'),
     AGENT_DOWNLOAD_URL: z.url().optional(),
+    /** Cloudflare Turnstile for the public careers page (APP-12). Required in production. */
+    TURNSTILE_SECRET_KEY: z.string().min(10).optional(),
+    TURNSTILE_SITE_KEY: z.string().min(10).optional(),
   })
   .superRefine((e, ctx) => {
     if (
@@ -99,6 +102,12 @@ export const EnvSchema = z
         code: 'custom',
         path: ['STRIPE_SECRET_KEY'],
         message: 'A Stripe test key is not allowed in production',
+      });
+    if (e.NODE_ENV === 'production' && (!e.TURNSTILE_SECRET_KEY || !e.TURNSTILE_SITE_KEY))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TURNSTILE_SECRET_KEY'],
+        message: 'The careers page needs CAPTCHA keys in production',
       });
     if (e.NODE_ENV === 'production' && e.COOKIE_SECURE === false) {
       ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'must be true in production' });

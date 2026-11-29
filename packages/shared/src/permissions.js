@@ -60,7 +60,7 @@ export const PERMISSIONS = Object.freeze([
   p('payroll.tax.review', 'Review tax declarations', true),
   // Recruitment, onboarding, performance
   p('recruitment.manage', 'Manage requisitions, postings, candidates and interviews'),
-  p('recruitment.offer.approve', 'Approve offers'),
+  p('recruitment.offer.approve', 'Approve job requisitions and offers (never your own)'),
   p('onboarding.manage', 'Manage onboarding cases and templates'),
   p('performance.manage', 'Manage performance cycles'),
   p('performance.review', 'Review direct and indirect reports'),

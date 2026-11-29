@@ -16,6 +16,12 @@ model JobRequisition {
   justification  String?           @db.Text
   status         RequisitionStatus @default(DRAFT)
   requestedBy    String            @map("requested_by") @db.Char(36)
+  /**
+   * Someone other than the requester approves or rejects it.
+   */
+  decidedBy      String?           @map("decided_by") @db.Char(36)
+  decidedAt      DateTime?         @map("decided_at") @db.DateTime(3)
+  decisionNote   String?           @map("decision_note") @db.VarChar(500)
   createdAt      DateTime          @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt      DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
   department     Department?       @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -75,6 +81,8 @@ model Candidate {
   email             String           @db.VarChar(254)
   phone             String?          @db.VarChar(32)
   resumeKey         String?          @map("resume_key") @db.VarChar(500)
+  resumeFileName    String?          @map("resume_file_name") @db.VarChar(255)
+  resumeScanStatus  FileScanStatus?  @map("resume_scan_status")
   parsedProfile     Json?            @map("parsed_profile")
   source            String           @db.VarChar(40)
   consentTalentPool Boolean          @default(false) @map("consent_talent_pool")
@@ -90,20 +98,28 @@ model Candidate {
 }
 
 model JobApplication {
-  id             String            @id @db.Char(36)
-  tenantId       String            @map("tenant_id") @db.Char(36)
-  postingId      String            @map("posting_id") @db.Char(36)
-  candidateId    String            @map("candidate_id") @db.Char(36)
-  stage          String            @db.VarChar(40)
-  status         ApplicationStatus @default(ACTIVE)
-  appliedAt      DateTime          @map("applied_at") @db.DateTime(3)
-  rejectedReason String?           @map("rejected_reason") @db.VarChar(255)
-  createdAt      DateTime          @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt      DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
-  posting        JobPosting        @relation(fields: [tenantId, postingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  candidate      Candidate         @relation(fields: [tenantId, candidateId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  id             String                @id @db.Char(36)
+  tenantId       String                @map("tenant_id") @db.Char(36)
+  postingId      String                @map("posting_id") @db.Char(36)
+  candidateId    String                @map("candidate_id") @db.Char(36)
+  stage          String                @db.VarChar(40)
+  status         ApplicationStatus     @default(ACTIVE)
+  appliedAt      DateTime              @map("applied_at") @db.DateTime(3)
+  rejectedReason String?               @map("rejected_reason") @db.VarChar(255)
+  source         String                @default("CAREERS") @db.VarChar(20)
+  coverNote      String?               @map("cover_note") @db.Text
+  stageChangedAt DateTime?             @map("stage_changed_at") @db.DateTime(3)
+  /**
+   * When it was hired, rejected or withdrawn: retention counts from here.
+   */
+  decidedAt      DateTime?             @map("decided_at") @db.DateTime(3)
+  createdAt      DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime              @updatedAt @map("updated_at") @db.DateTime(3)
+  posting        JobPosting            @relation(fields: [tenantId, postingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  candidate      Candidate             @relation(fields: [tenantId, candidateId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   interviews     Interview[]
   offer          Offer?
+  activities     ApplicationActivity[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, postingId, candidateId])
@@ -175,21 +191,33 @@ enum Recommendation {
 }
 
 model Offer {
-  id              String           @id @db.Char(36)
-  tenantId        String           @map("tenant_id") @db.Char(36)
-  applicationId   String           @map("application_id") @db.Char(36)
-  currency        String           @db.Char(3)
-  annualCtc       Decimal          @map("annual_ctc") @db.Decimal(19, 4)
-  joiningDate     DateTime?        @map("joining_date") @db.Date
-  letterKey       String?          @map("letter_key") @db.VarChar(500)
-  status          OfferStatus      @default(DRAFT)
-  sentAt          DateTime?        @map("sent_at") @db.DateTime(3)
-  respondedAt     DateTime?        @map("responded_at") @db.DateTime(3)
-  expiresAt       DateTime?        @map("expires_at") @db.DateTime(3)
-  createdAt       DateTime         @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt       DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
-  application     JobApplication   @relation(fields: [tenantId, applicationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  onboardingCases OnboardingCase[]
+  id                String           @id @db.Char(36)
+  tenantId          String           @map("tenant_id") @db.Char(36)
+  applicationId     String           @map("application_id") @db.Char(36)
+  currency          String           @db.Char(3)
+  annualCtc         Decimal          @map("annual_ctc") @db.Decimal(19, 4)
+  joiningDate       DateTime?        @map("joining_date") @db.Date
+  letterKey         String?          @map("letter_key") @db.VarChar(500)
+  status            OfferStatus      @default(DRAFT)
+  sentAt            DateTime?        @map("sent_at") @db.DateTime(3)
+  respondedAt       DateTime?        @map("responded_at") @db.DateTime(3)
+  expiresAt         DateTime?        @map("expires_at") @db.DateTime(3)
+  createdBy         String?          @map("created_by") @db.Char(36)
+  approvedBy        String?          @map("approved_by") @db.Char(36)
+  declineReason     String?          @map("decline_reason") @db.VarChar(255)
+  /**
+   * Hash of the single-use link the candidate answers with; the link itself is only in the email.
+   */
+  responseTokenHash String?          @map("response_token_hash") @db.Char(64)
+  letterSha256      String?          @map("letter_sha256") @db.Char(64)
+  /**
+   * The employee record created when the candidate is hired.
+   */
+  employeeId        String?          @map("employee_id") @db.Char(36)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+  application       JobApplication   @relation(fields: [tenantId, applicationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  onboardingCases   OnboardingCase[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, applicationId])
@@ -205,4 +233,38 @@ enum OfferStatus {
   DECLINED
   EXPIRED
   WITHDRAWN
+}
+
+/**
+ * Everything that happened to an application: stage moves, notes, rejection, hire. Append-only.
+ */
+model ApplicationActivity {
+  id            String         @id @db.Char(36)
+  tenantId      String         @map("tenant_id") @db.Char(36)
+  applicationId String         @map("application_id") @db.Char(36)
+  type          String         @db.VarChar(20)
+  fromStage     String?        @map("from_stage") @db.VarChar(40)
+  toStage       String?        @map("to_stage") @db.VarChar(40)
+  note          String?        @db.Text
+  actorUserId   String?        @map("actor_user_id") @db.Char(36)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  application   JobApplication @relation(fields: [tenantId, applicationId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([tenantId, applicationId, createdAt])
+  @@map("application_activities")
+}
+
+/**
+ * A company's public careers page. Off until the company turns it on.
+ */
+model CareersPage {
+  tenantId      String   @id @map("tenant_id") @db.Char(36)
+  enabled       Boolean  @default(false)
+  headline      String?  @db.VarChar(150)
+  intro         String?  @db.Text
+  privacyNotice String   @map("privacy_notice") @db.Text
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("careers_pages")
 }

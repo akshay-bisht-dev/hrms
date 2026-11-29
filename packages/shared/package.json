@@ -27,7 +27,8 @@
     "./schemas/notifications": "./src/schemas/notifications.js",
     "./schemas/reports": "./src/schemas/reports.js",
     "./privacy": "./src/privacy.js",
-    "./schemas/privacy": "./src/schemas/privacy.js"
+    "./schemas/privacy": "./src/schemas/privacy.js",
+    "./schemas/recruitment": "./src/schemas/recruitment.js"
   },
   "scripts": {
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
