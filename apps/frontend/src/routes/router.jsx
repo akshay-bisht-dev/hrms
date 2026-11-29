@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { AppShell } from '@/layouts/AppShell';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { RedirectIfAuthenticated, RequireAuth } from '@/routes/RequireAuth';
@@ -46,11 +46,26 @@ import { NotificationsPage, NotificationTemplatesPage } from '@/pages/Notificati
 import { ReportsPage } from '@/pages/ReportsPage';
 import { MyPrivacyPage, PrivacyRequestsPage } from '@/pages/PrivacyPages';
 import { PlatformConsole } from '@/pages/platform/PlatformPages';
+import { CareersHome, CareersJob, OfferResponse } from '@/pages/careers/CareersPages';
+import {
+  BoardPage,
+  CandidatePage,
+  CareersSettingsPage,
+  InterviewPage,
+  InterviewsPage,
+  JobsPage,
+  OffersPage,
+  RequisitionsPage,
+} from '@/pages/recruitment/RecruitmentPages';
 
 /** Route table. Each sprint adds its module routes under the signed-in shell. */
 export const routes = [
   // Super Admin console: its own sign-in and token, outside the company app.
   { path: 'platform', element: <PlatformConsole /> },
+  // Public pages for applicants and candidates: no sign-in, no app shell.
+  { path: 'careers/:slug', element: <CareersHome /> },
+  { path: 'careers/:slug/:job', element: <CareersJob /> },
+  { path: 'offer/:token', element: <OfferResponse /> },
   {
     element: <AuthLayout />,
     children: [
@@ -105,6 +120,15 @@ export const routes = [
           { path: 'reports', element: <ReportsPage /> },
           { path: 'me/privacy', element: <MyPrivacyPage /> },
           { path: 'settings/privacy', element: <PrivacyRequestsPage /> },
+          { path: 'recruitment', element: <Navigate to="/recruitment/requisitions" replace /> },
+          { path: 'recruitment/requisitions', element: <RequisitionsPage /> },
+          { path: 'recruitment/jobs', element: <JobsPage /> },
+          { path: 'recruitment/jobs/:id', element: <BoardPage /> },
+          { path: 'recruitment/candidates/:id', element: <CandidatePage /> },
+          { path: 'recruitment/interviews', element: <InterviewsPage /> },
+          { path: 'recruitment/interviews/:id', element: <InterviewPage /> },
+          { path: 'recruitment/offers', element: <OffersPage /> },
+          { path: 'settings/careers', element: <CareersSettingsPage /> },
           { path: 'payroll', element: <PayrollRunsPage /> },
           { path: 'payroll/runs/:id', element: <PayrollRunPage /> },
           { path: 'payslips', element: <MyPayslipsPage /> },

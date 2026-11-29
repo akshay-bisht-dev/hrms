@@ -1,8 +1,10 @@
 # Included in every location that sets headers (nginx does not inherit add_header into such locations).
-# Filled in when the container starts: STORAGE_IMG_ORIGIN is the private storage origin that serves short-lived
-# signed screenshot links (for example https://hrms-screenshots.s3.ap-south-1.amazonaws.com). Images only;
-# nothing else may load from it.
-add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: ${STORAGE_IMG_ORIGIN}; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+# Filled in when the container starts. STORAGE_ORIGINS lists the private storage origins (space-separated, one
+# per bucket host, e.g. https://hrms-documents.s3.ap-south-1.amazonaws.com https://hrms-screenshots.s3...) that
+# serve short-lived signed links: images may be shown from them (screenshots) and files uploaded to them
+# (documents, resumes). No scripts or styles may load from them. The CAPTCHA on the careers page is Cloudflare
+# Turnstile, which needs its script and frame.
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: ${STORAGE_ORIGINS}; font-src 'self'; connect-src 'self' ${STORAGE_ORIGINS}; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
 add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;

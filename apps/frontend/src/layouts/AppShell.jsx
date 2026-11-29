@@ -1,6 +1,9 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
+  Globe,
+  MessagesSquare,
+  UserPlus,
   Activity,
   BarChart3,
   Building2,
@@ -256,6 +259,20 @@ export function AppShell() {
           </NavLink>
         )}
         <span className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-text-muted">
+          {t('nav.hiring')}
+        </span>
+        {/* Everyone: interviewers see the interviews they are on. */}
+        <NavLink to="/recruitment/interviews" className={link}>
+          <MessagesSquare aria-hidden="true" className="size-4" />
+          {t('nav.interviews')}
+        </NavLink>
+        {can('recruitment.manage') && (
+          <NavLink to="/recruitment/requisitions" className={link}>
+            <UserPlus aria-hidden="true" className="size-4" />
+            {t('nav.recruitment')}
+          </NavLink>
+        )}
+        <span className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-text-muted">
           {t('nav.settings')}
         </span>
         <NavLink to="/settings/company" className={link}>
@@ -318,6 +335,12 @@ export function AppShell() {
           <NavLink to="/settings/notifications" className={link}>
             <MessageSquareText aria-hidden="true" className="size-4" />
             {t('nav.notificationTemplates')}
+          </NavLink>
+        )}
+        {can('recruitment.manage') && (
+          <NavLink to="/settings/careers" className={link}>
+            <Globe aria-hidden="true" className="size-4" />
+            {t('nav.careersSettings')}
           </NavLink>
         )}
         {can('privacy.requests.manage') && (

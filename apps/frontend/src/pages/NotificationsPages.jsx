@@ -12,7 +12,7 @@ import { Field } from '@/components/ui/field';
 import { errorMessage } from '@/utils/errors';
 
 const card = 'rounded-[var(--radius-card)] border border-border bg-surface';
-const CATEGORIES = ['approvals', 'requests', 'pay', 'monitoring', 'reports', 'privacy'];
+const CATEGORIES = ['approvals', 'requests', 'pay', 'monitoring', 'reports', 'privacy', 'recruitment'];
 
 /** Your notifications, and which ones also come by email. */
 export function NotificationsPage() {
